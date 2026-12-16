@@ -135,8 +135,8 @@ h2{font-size:24px;margin:28px 0 12px}
         <button data-m="Abgebrannt" aria-pressed="false">Abgebrannt −</button>
         <button data-m="Abgegeben" aria-pressed="false">Abgegeben −</button>
       </div>
-      <span class="lbl">Menge</span>
-      <div class="step"><button id="qm" aria-label="weniger">−</button><input id="qty" type="number" min="1" value="1" aria-label="Menge"><button id="qp" aria-label="mehr">+</button></div>
+      <span class="lbl">Packungen</span>
+      <div class="step"><button id="qm" aria-label="weniger">−</button><input id="qty" type="number" min="1" value="1" aria-label="Packungen"><button id="qp" aria-label="mehr">+</button></div>
     </div>
     <div class="row">
       <label class="btn" for="photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Foto scannen</label>
@@ -197,10 +197,18 @@ h2{font-size:24px;margin:28px 0 12px}
 @media(max-width:560px){.ord{grid-template-columns:minmax(0,1fr) auto}}
 </style>
 <section data-view="bestellungen">
+  <div class="card" style="margin-bottom:16px">
+    <h3 style="font-size:20px">Stückpreis-Rechner</h3>
+    <div class="rcalc">
+      <label class="f"><span>Packungspreis €</span><input id="r-pack" type="number" min="0" step="0.01" inputmode="decimal" placeholder="10,00"></label>
+      <label class="f"><span>Stück pro Packung</span><input id="r-per" type="number" min="1" step="1" inputmode="numeric" placeholder="10"></label>
+      <div class="rout"><b id="r-out">–</b><span>pro Stück</span></div>
+    </div>
+  </div>
   <form class="card oform" id="oform">
     <label class="f"><span>Artikel / Barcode</span><input id="o-bc" list="artlist" required placeholder="Barcode"></label>
-    <label class="f"><span>Menge</span><input id="o-qty" type="number" min="1" value="1" required></label>
-    <label class="f"><span>Gesamtpreis €</span><input id="o-tot" type="number" min="0" step="0.01" placeholder="0,00"></label>
+    <label class="f"><span>Packungen</span><input id="o-qty" type="number" min="1" value="1" required></label>
+    <label class="f"><span>Gesamtpreis € (alle)</span><input id="o-tot" type="number" min="0" step="0.01" placeholder="0,00"></label>
     <label class="f"><span>Händler</span><input id="o-shop" placeholder="Shop"></label>
     <label class="f"><span>Datum</span><input id="o-date" type="date"></label>
     <button class="btn pri" type="submit">Bestellen</button>
@@ -221,13 +229,27 @@ dialog::backdrop{background:rgb(8 5 15/.7)}
 .db .w{grid-column:span 2}
 .df{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;padding:0 20px 20px}
 .msg{grid-column:span 2;font-size:14px;color:var(--mut);margin:0}
+.calc{background:var(--bg);border:1px dashed var(--line);border-radius:12px;padding:10px 14px;color:var(--mut);font-size:15px}
+.calc b{color:var(--ok);font:800 20px Outfit,sans-serif}
+.bookrow{display:grid;grid-template-columns:minmax(0,180px) minmax(0,1fr);gap:12px;align-items:end;background:color-mix(in srgb,var(--ok) 10%,transparent);border:1px solid color-mix(in srgb,var(--ok) 35%,transparent);border-radius:12px;padding:12px}
+.bookrow[hidden]{display:none}
+@media(max-width:520px){.bookrow{grid-template-columns:minmax(0,1fr)}}
+.cname{font:800 26px/1.1 Outfit,sans-serif}
+.cnow{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;background:var(--bg);border-radius:12px;padding:12px 14px}
+.cnow b{font:800 30px/1 Outfit,sans-serif}.cnow .arrow{color:var(--mut)}
+.cnow .to{color:var(--ok)}.cnow .to.neg{color:var(--acc)}
+#c-modes{grid-column:span 2}
+.rcalc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:end;margin-top:12px}
+.rout{background:var(--bg);border-radius:12px;padding:8px 14px;min-height:44px}
+.rout b{display:block;font:800 26px/1.15 Outfit,sans-serif;color:var(--ok)}.rout span{color:var(--mut);font-size:13px}
+@media(max-width:560px){.rcalc{grid-template-columns:repeat(2,minmax(0,1fr))}.rout{grid-column:span 2}}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:600;display:none;z-index:20;max-width:calc(100% - 32px)}
 .toast.on{display:block}
 footer{color:var(--mut);font-size:13px;text-align:center;padding:0 16px 40px}
 </style>
 <dialog id="dlg">
   <form method="dialog" id="aform">
-    <div class="dh"><h3 id="dtitle">Neuer Artikel</h3><button class="x" value="cancel" formnovalidate aria-label="Schließen">✕</button></div>
+    <div class="dh"><h3 id="dtitle">Neuer Artikel</h3><button class="x" type="button" data-close aria-label="Schließen">✕</button></div>
     <div class="db">
       <label class="f w"><span>Barcode (EAN)</span><input id="a-bc" required></label>
       <label class="f w"><span>Artikelname</span><input id="a-name" required placeholder="z. B. Batterie 25 Schuss"></label>
@@ -235,10 +257,13 @@ footer{color:var(--mut);font-size:13px;text-align:center;padding:0 16px 40px}
       <label class="f"><span>Typ</span><select id="a-type"></select></label>
       <label class="f"><span>Kategorie</span><select id="a-cat"></select></label>
       <label class="f"><span>Schuss / Inhalt</span><input id="a-content" placeholder="z. B. 25 Schuss"></label>
-      <label class="f"><span>NEM pro Stück (g)</span><input id="a-nem" type="number" min="0" step="0.1"></label>
-      <label class="f"><span>Stückpreis €</span><input id="a-price" type="number" min="0" step="0.01"></label>
-      <label class="f"><span>Mindestbestand</span><input id="a-min" type="number" min="0"></label>
-      <label class="f"><span>Notiz / Bezugsquelle</span><input id="a-note"></label>
+      <label class="f"><span>Stück pro Packung</span><input id="a-per" type="number" min="1" step="1" inputmode="numeric" placeholder="1"></label>
+      <label class="f"><span>Packungspreis €</span><input id="a-pack" type="number" min="0" step="0.01" inputmode="decimal"></label>
+      <div class="calc w" id="a-unit"></div>
+      <label class="f"><span>NEM pro Stück (g)</span><input id="a-nem" type="number" min="0" step="0.1" inputmode="decimal"></label>
+      <label class="f"><span>Mindestbestand (Stück)</span><input id="a-min" type="number" min="0" inputmode="numeric"></label>
+      <label class="f w"><span>Notiz / Bezugsquelle</span><input id="a-note"></label>
+      <div class="bookrow w" id="a-bookrow" hidden><label class="f"><span>Jetzt einbuchen (Stück)</span><input id="a-bookqty" type="number" min="1" inputmode="numeric"></label><p class="hint">Vorgabe: Packungen × Stück pro Packung. Fehlt etwas in der Packung, einfach die echte Stückzahl eintragen.</p></div>
       <p class="msg" id="a-msg"></p>
     </div>
     <div class="df">
@@ -253,15 +278,33 @@ footer{color:var(--mut);font-size:13px;text-align:center;padding:0 16px 40px}
     </div>
   </form>
 </dialog>
+<dialog id="cdlg">
+  <form method="dialog" id="cform">
+    <div class="dh"><h3>Buchung bestätigen</h3><button class="x" type="button" data-close aria-label="Schließen">✕</button></div>
+    <div class="db">
+      <div class="w"><div class="cname" id="c-name"></div><div class="m" id="c-meta" style="color:var(--mut);font-size:14px;margin-top:4px"></div></div>
+      <div class="seg" id="c-modes" role="group" aria-label="Buchungsart">
+        <button type="button" data-m="Eingang">Eingang +</button>
+        <button type="button" data-m="Abgebrannt">Abgebrannt −</button>
+        <button type="button" data-m="Abgegeben">Abgegeben −</button>
+      </div>
+      <div class="f"><span>Packungen</span><div class="step"><button type="button" id="c-pm" aria-label="weniger">−</button><input id="c-packs" type="number" min="1" value="1" inputmode="numeric" aria-label="Packungen"><button type="button" id="c-pp" aria-label="mehr">+</button></div></div>
+      <label class="f"><span>Stück gesamt</span><input id="c-qty" type="number" min="1" inputmode="numeric"></label>
+      <div class="cnow w"><span class="lbl">Bestand</span><b id="c-from">0</b><span class="arrow">→</span><b class="to" id="c-to">0</b><span class="lbl">Stück</span></div>
+      <p class="msg" id="c-hint"></p>
+    </div>
+    <div class="df"><span></span><div class="row"><button class="btn ghost" type="button" data-close>Abbrechen</button><button class="btn pri" value="ok" id="c-ok">Bestätigen</button></div></div>
+  </form>
+</dialog>
 <div class="toast" id="toast"></div>
-<footer>Privater Feuerwerk-Tracker · Version 1.0 · NEM = Netto-Explosivstoffmasse laut Verpackung</footer>
+<footer>Privater Feuerwerk-Tracker · Version 1.1 · NEM = Netto-Explosivstoffmasse laut Verpackung</footer>
 
 <script src="zxing.min.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const TYPES=['Batterie','Verbund','Rakete','Raketensortiment','Fontäne','Römisches Licht','Böller / Knaller','Bodenwirkung','Sortiment/Set','Jugendfeuerwerk','Tischfeuerwerk','Sonstiges'];
+const TYPES=['Batterie','Verbund','Single Shots','Rakete','Raketensortiment','Fontäne','Römisches Licht','Böller / Knaller','Bodenwirkung','Sortiment/Set','Jugendfeuerwerk','Tischfeuerwerk','Sonstiges'];
 const CATS=['F2','F1','F3','F4','T1','T2','P1','P2'];
 const eur=n=>n.toLocaleString('de-DE',{style:'currency',currency:'EUR'});
 const num=(n,d=0)=>n.toLocaleString('de-DE',{maximumFractionDigits:d,minimumFractionDigits:d});
@@ -293,10 +336,12 @@ function dbStore(db){
 /* ---------- Berechnungen ---------- */
 const arts=()=>Object.values(S.articles);
 const findArt=bc=>S.articles[aid(bc)];
+const perOf=a=>Math.max(1,parseInt(a&&a.per)||1);
+const packOf=a=>a.pack!==''&&a.pack!=null?+a.pack:(a.price!==''&&a.price!=null?+a.price*perOf(a):'');
 const stock=bc=>Object.values(S.moves).reduce((s,m)=>m.bc===bc?s+(+m.qty||0):s,0);
 const openOrd=bc=>Object.values(S.orders).reduce((s,o)=>o.bc===bc&&!o.delivered?s+(+o.qty||0):s,0);
 function unitPrice(a){
-  let q=0,t=0;Object.values(S.orders).forEach(o=>{if(o.bc===a.bc&&o.total!==''&&o.total!=null){q+=+o.qty||0;t+=+o.total||0}});
+  let q=0,t=0;Object.values(S.orders).forEach(o=>{if(o.bc===a.bc&&o.total!==''&&o.total!=null){q+=(+o.qty||0)*perOf(a);t+=+o.total||0}});
   return q>0?t/q:(+a.price||0);
 }
 function status(a,st,op){
@@ -318,7 +363,7 @@ function render(){
   const q=$('#q').value.trim().toLowerCase(),ft=$('#ft').value,fs=$('#fs').value;
   const vis=rows.filter(r=>(!q||[r.a.name,r.a.brand,r.a.bc].join(' ').toLowerCase().includes(q))&&(!ft||r.a.type===ft)&&(!fs||r.s[0]===fs));
   $('#arts').innerHTML=vis.length?vis.map(r=>`<div class="item art" tabindex="0" data-id="${esc(aid(r.a.bc))}">
-    <div><div class="n">${esc(r.a.name)}</div><div class="m">${esc([r.a.brand,r.a.type,r.a.cat,r.a.content].filter(Boolean).join(' · '))}${r.op?` · ${esc(r.op)} bestellt`:''}</div></div>
+    <div><div class="n">${esc(r.a.name)}</div><div class="m">${esc([r.a.brand,r.a.type,r.a.cat,r.a.content,perOf(r.a)>1?perOf(r.a)+' Stk/Pack':'',r.p?eur(r.p)+'/Stk':''].filter(Boolean).join(' · '))}${r.op?` · ${esc(r.op)} Pack. bestellt`:''}</div></div>
     <span class="pill ${r.s[1]}">${r.s[0]}</span><span class="val">${r.p?esc(eur(r.st*r.p)):''}</span><span class="qty">${esc(r.st)}</span></div>`).join('')
     :`<div class="empty">${rows.length?'Keine Treffer.':'Noch keine Artikel. Scanne einen Barcode oder lege mit „+ Artikel“ einen an.'}</div>`;
 
@@ -329,9 +374,9 @@ function render(){
     :'<div class="empty">Noch keine Buchungen.</div>';
 
   const os=Object.values(S.orders).sort((a,b)=>(a.delivered-b.delivered)||String(b.date).localeCompare(String(a.date)));
-  $('#ords').innerHTML=os.length?os.map(o=>{const a=findArt(o.bc);const up=o.total&&o.qty?eur(o.total/o.qty)+' / Stk':'';
+  $('#ords').innerHTML=os.length?os.map(o=>{const a=findArt(o.bc);const per=perOf(a||{}),up=o.total&&o.qty?eur(o.total/(o.qty*per))+' / Stk':'';
     return`<div class="item ord${o.delivered?' done':''}"><div><div class="n">${esc(a?a.name:o.bc)}</div><div class="m">${esc([o.shop,o.date?new Date(o.date+'T12:00').toLocaleDateString('de-DE'):'',up].filter(Boolean).join(' · '))}</div></div>
-    <span class="qty">${esc(o.qty)}×</span>${o.delivered?'<span class="pill p-ok">Geliefert</span>':`<button class="btn" data-deliver="${esc(o.id)}">Geliefert</button>`}<button class="x" data-delo="${esc(o.id)}" aria-label="Bestellung löschen">✕</button></div>`}).join('')
+    <span class="qty">${esc(o.qty)}×${per>1?`<small style="font:500 12px Inter;color:var(--mut);display:block">${esc(o.qty*per)} Stk</small>`:''}</span>${o.delivered?'<span class="pill p-ok">Geliefert</span>':`<button class="btn" data-deliver="${esc(o.id)}">Geliefert</button>`}<button class="x" data-delo="${esc(o.id)}" aria-label="Bestellung löschen">✕</button></div>`}).join('')
     :'<div class="empty">Keine Bestellungen.</div>';
 
   $('#artlist').innerHTML=rows.map(r=>`<option value="${esc(r.a.bc)}">${esc(r.a.name)}</option>`).join('');
@@ -354,14 +399,16 @@ function book(bc,qty,kind,note=''){
   store.set('moves',id,m);lastMove=id;
   const a=findArt(bc), after=stock(bc)+(S.moves[id]?0:m.qty), r=$('#res');
   r.className='result on'+(m.qty<0?' neg':'');
-  r.innerHTML=`<span class="big">${m.qty>0?'+':''}${esc(m.qty)}</span><div class="txt"><b>${esc(a?a.name:bc)}</b><small>${esc(kind)} · Bestand jetzt ${esc(after)}</small></div><button class="btn ghost" id="undo">Rückgängig</button>`;
+  r.innerHTML=`<span class="big">${m.qty>0?'+':''}${esc(m.qty)}</span><div class="txt"><b>${esc(a?a.name:bc)}</b><small>${esc(Math.abs(m.qty))} Stück ${esc(kind)} · Bestand jetzt ${esc(after)} Stück</small></div><button class="btn ghost" id="undo">Rückgängig</button>`;
   $('#qty').value=1;
 }
 function handleCode(raw){
   const bc=String(raw||'').trim();if(!bc)return;
   const qty=Math.max(1,parseInt($('#qty').value)||1);
-  if(!findArt(bc)){pending={qty,kind:mode};openArt(null,bc);return}
-  book(bc,qty,mode);
+  if(document.querySelector('dialog[open]'))return;
+  const a=findArt(bc);
+  if(!a){pending={packs:qty,kind:mode};openArt(null,bc);return}
+  openConfirm(a,qty);
 }
 $('#code').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();handleCode(e.target.value);e.target.value=''}});
 $('#go').addEventListener('click',()=>{handleCode($('#code').value);$('#code').value='';$('#code').focus()});
@@ -383,7 +430,7 @@ $('#photo').addEventListener('change',async e=>{
 let stream=null,loopT=0,det=null;
 function hit(t){
   const now=Date.now();
-  if($('#dlg').open||(t===lastCode&&now-lastAt<2500))return;
+  if(document.querySelector('dialog[open]')||(t===lastCode&&now-lastAt<2500))return;
   lastCode=t;lastAt=now;
   if(navigator.vibrate)navigator.vibrate(60);
   $('#cam').classList.add('hit');setTimeout(()=>$('#cam').classList.remove('hit'),400);
@@ -427,16 +474,26 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&liveOn)sto
 $('#a-type').innerHTML=TYPES.map(t=>`<option>${t}</option>`).join('');
 $('#a-cat').innerHTML=CATS.map(t=>`<option>${t}</option>`).join('');
 $('#ft').innerHTML+=TYPES.map(t=>`<option>${t}</option>`).join('');
-const F=['bc','name','brand','type','cat','content','nem','price','min','note'];
+const F=['bc','name','brand','type','cat','content','per','pack','nem','min','note'];
+let bookTouched=false;
 function openArt(a,bc){
   editing=a?aid(a.bc):null;
-  const d=a||{bc,type:'Batterie',cat:'F2'};
+  const d=a?{...a,per:perOf(a),pack:packOf(a)}:{bc,type:'Batterie',cat:'F2',per:1};
   F.forEach(k=>$('#a-'+k).value=d[k]??'');
+  bookTouched=false;$('#a-bookrow').hidden=!pending;updUnit();
   $('#dtitle').textContent=a?'Artikel bearbeiten':(bc?'Neuer Barcode':'Neuer Artikel');
   $('#a-msg').textContent=!a&&bc?'Dieser Barcode ist noch unbekannt. Nach dem Speichern wird die Buchung automatisch ausgeführt.':'';
   $('#a-del').hidden=!a;$('#a-del').textContent='Löschen';
   updGoogle();$('#dlg').showModal();setTimeout(()=>$(a||!bc?'#a-bc':'#a-name').focus(),30);
 }
+function updUnit(){
+  const per=Math.max(1,parseInt($('#a-per').value)||1),pk=$('#a-pack').value;
+  $('#a-unit').innerHTML=pk!==''?`Stückpreis: <b>${esc(eur(+pk/per))}</b> pro Stück`:'Stückpreis = Packungspreis ÷ Stück pro Packung';
+  if(pending&&!bookTouched)$('#a-bookqty').value=pending.packs*per;
+}
+['#a-per','#a-pack'].forEach(x=>$(x).addEventListener('input',updUnit));
+$('#a-bookqty').addEventListener('input',()=>bookTouched=true);
+$$('[data-close]').forEach(b=>b.addEventListener('click',()=>b.closest('dialog').close()));
 function updGoogle(){$('#a-google').href='https://www.google.com/search?q='+encodeURIComponent($('#a-bc').value.trim()+' Feuerwerk')}
 $('#a-bc').addEventListener('input',updGoogle);
 $('#dlg').addEventListener('close',()=>{if($('#dlg').returnValue!=='save')pending=null;$('#dlg').returnValue='';if(location.hash.slice(1)!=='bestand')$('#code').focus()});
@@ -444,13 +501,14 @@ $('#aform').addEventListener('submit',e=>{
   if(e.submitter?.value!=='save')return;
   e.preventDefault();
   const o={};F.forEach(k=>o[k]=$('#a-'+k).value.trim());
-  ['nem','price','min'].forEach(k=>o[k]=o[k]===''?'':+o[k]);
+  ['nem','pack','min'].forEach(k=>o[k]=o[k]===''?'':+o[k]);
+  o.per=Math.max(1,parseInt(o.per)||1);o.price=o.pack===''?'':o.pack/o.per;
   const id=aid(o.bc);
   if(id!==editing&&S.articles[id]){$('#a-msg').textContent='Diesen Barcode gibt es schon.';return}
   if(editing&&editing!==id)store.del('articles',editing);
   o.id=id;store.set('articles',id,o);
   $('#dlg').close('save');toast('Artikel gespeichert');
-  if(pending){const p=pending;pending=null;book(o.bc,p.qty,p.kind)}
+  if(pending){const p=pending,q=Math.max(1,parseInt($('#a-bookqty').value)||p.packs*o.per);pending=null;book(o.bc,q,p.kind)}
 });
 $('#a-del').addEventListener('click',e=>{
   if(e.target.textContent==='Löschen'){e.target.textContent='Wirklich löschen?';return}
@@ -470,6 +528,44 @@ $('#arts').addEventListener('click',e=>{const id=e.target.closest('[data-id]')?.
 $('#arts').addEventListener('keydown',e=>{if(e.key==='Enter'){const id=e.target.dataset.id;if(id&&S.articles[id])openArt(S.articles[id])}});
 ['#q','#ft','#fs'].forEach(s=>$(s).addEventListener('input',render));
 
+/* ---------- Bestätigung beim erneuten Scannen ---------- */
+let conf=null,cTouched=false,cMode='Eingang';
+function setCMode(m){cMode=m;$$('#c-modes button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m))}
+function updConf(){
+  if(!conf)return;
+  const per=perOf(conf),packs=Math.max(1,parseInt($('#c-packs').value)||1);
+  if(!cTouched)$('#c-qty').value=packs*per;
+  const q=Math.max(0,parseInt($('#c-qty').value)||0),st=stock(conf.bc),to=st+(cMode==='Eingang'?q:-q);
+  $('#c-from').textContent=st;$('#c-to').textContent=to;$('#c-to').classList.toggle('neg',to<st);
+  $('#c-hint').textContent=per>1?'Stück gesamt = Packungen × '+per+'. Fehlt etwas in der Packung, einfach die echte Stückzahl eintragen.':'';
+}
+function openConfirm(a,packs){
+  conf=a;cTouched=false;
+  $('#c-name').textContent=a.name||a.bc;
+  $('#c-meta').textContent=[a.brand,a.type,a.content,perOf(a)>1?perOf(a)+' Stück pro Packung':''].filter(Boolean).join(' · ');
+  $('#c-packs').value=packs;setCMode(mode);updConf();
+  $('#cdlg').showModal();setTimeout(()=>$('#c-ok').focus(),30);
+}
+$('#c-modes').addEventListener('click',e=>{const b=e.target.closest('button');if(b){setCMode(b.dataset.m);updConf()}});
+$('#c-pm').addEventListener('click',()=>{$('#c-packs').value=Math.max(1,(parseInt($('#c-packs').value)||1)-1);updConf()});
+$('#c-pp').addEventListener('click',()=>{$('#c-packs').value=(parseInt($('#c-packs').value)||1)+1;updConf()});
+$('#c-packs').addEventListener('input',updConf);
+$('#c-qty').addEventListener('input',()=>{cTouched=true;updConf()});
+$('#cform').addEventListener('submit',e=>{
+  e.preventDefault();
+  const q=parseInt($('#c-qty').value)||0;
+  if(q<1){$('#c-hint').textContent='Bitte eine Stückzahl ab 1 eintragen.';return}
+  const bc=conf.bc;$('#cdlg').close();book(bc,q,cMode);
+});
+$('#cdlg').addEventListener('close',()=>{conf=null;if(!location.hash||location.hash==='#scannen')$('#code').focus()});
+
+/* ---------- Stückpreis-Rechner ---------- */
+function updCalc(){
+  const pk=$('#r-pack').value,per=parseInt($('#r-per').value)||0;
+  $('#r-out').textContent=pk!==''&&per>0?eur(+pk/per):'–';
+}
+['#r-pack','#r-per'].forEach(x=>$(x).addEventListener('input',updCalc));
+
 /* ---------- Bestellungen ---------- */
 $('#o-date').value=today();
 $('#oform').addEventListener('submit',e=>{
@@ -482,16 +578,16 @@ $('#oform').addEventListener('submit',e=>{
 });
 $('#ords').addEventListener('click',e=>{
   const d=e.target.closest('[data-deliver]')?.dataset.deliver, x=e.target.closest('[data-delo]')?.dataset.delo;
-  if(d&&S.orders[d]){const o=S.orders[d];store.set('orders',d,{...o,delivered:true});book(o.bc,+o.qty||1,'Eingang','Bestellung'+(o.shop?' '+o.shop:''));toast('Wareneingang gebucht')}
+  if(d&&S.orders[d]){const o=S.orders[d];store.set('orders',d,{...o,delivered:true});book(o.bc,(+o.qty||1)*perOf(findArt(o.bc)||{}),'Eingang','Bestellung'+(o.shop?' '+o.shop:''));toast('Wareneingang gebucht')}
   if(x){store.del('orders',x);toast('Bestellung gelöscht')}
 });
 
 /* ---------- Export / Import ---------- */
 async function copy(t,ok){try{await navigator.clipboard.writeText(t);toast(ok)}catch(e){$('#imp').value=t;toast('Kopieren blockiert – Text steht im Feld unten')}}
 $('#cpcsv').addEventListener('click',()=>{
-  const h=['Barcode','Artikel','Marke','Typ','Kategorie','Inhalt','NEM g','Stückpreis','Bestand','Bestellt','Status'];
+  const h=['Barcode','Artikel','Marke','Typ','Kategorie','Inhalt','Stück/Packung','Packungspreis','NEM g/Stk','Stückpreis','Bestand Stück','Bestellt Stück','Status'];
   const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
-  const lines=arts().map(a=>{const st=stock(a.bc),op=openOrd(a.bc);return[a.bc,a.name,a.brand,a.type,a.cat,a.content,a.nem,num(unitPrice(a),2),st,op,status(a,st,op)[0]].map(q).join(';')});
+  const lines=arts().map(a=>{const st=stock(a.bc),op=openOrd(a.bc);const pk=packOf(a);return[a.bc,a.name,a.brand,a.type,a.cat,a.content,perOf(a),pk===''?'':num(pk,2),a.nem,num(unitPrice(a),2),st,op*perOf(a),status(a,st,op)[0]].map(q).join(';')});
   copy([h.map(q).join(';'),...lines].join('\n'),'CSV kopiert – in Excel einfügen');
 });
 $('#cpjson').addEventListener('click',()=>copy(JSON.stringify({v:1,...S}),'Backup kopiert'));
