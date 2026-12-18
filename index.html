@@ -208,11 +208,15 @@ h2{font-size:24px;margin:28px 0 12px}
 </style>
 <section data-view="bestellungen">
   <div class="card" style="margin-bottom:16px">
-    <h3 style="font-size:20px">Stückpreis-Rechner</h3>
+    <h3 style="font-size:20px">Rechner pro Stück</h3>
     <div class="rcalc">
-      <label class="f"><span>Packungspreis €</span><input id="r-pack" type="number" min="0" step="0.01" inputmode="decimal" placeholder="10,00"></label>
       <label class="f"><span>Stück pro Packung</span><input id="r-per" type="number" min="1" step="1" inputmode="numeric" placeholder="10"></label>
-      <div class="rout"><b id="r-out">–</b><span>pro Stück</span></div>
+      <label class="f"><span>Packungspreis €</span><input id="r-pack" type="number" min="0" step="0.01" inputmode="decimal" placeholder="10,00"></label>
+      <label class="f"><span>NEM pro Packung (g)</span><input id="r-nem" type="number" min="0" step="0.1" inputmode="decimal" placeholder="50"></label>
+    </div>
+    <div class="rres">
+      <div class="rout"><b id="r-out">–</b><span>Preis pro Stück</span></div>
+      <div class="rout"><b id="r-nout">–</b><span>NEM pro Stück</span></div>
     </div>
   </div>
   <form class="card oform" id="oform">
@@ -253,7 +257,8 @@ dialog::backdrop{background:rgb(8 5 15/.7)}
 .rcalc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:end;margin-top:12px}
 .rout{background:var(--bg);border-radius:12px;padding:8px 14px;min-height:44px}
 .rout b{display:block;font:800 26px/1.15 Outfit,sans-serif;color:var(--ok)}.rout span{color:var(--mut);font-size:13px}
-@media(max-width:560px){.rcalc{grid-template-columns:repeat(2,minmax(0,1fr))}.rout{grid-column:span 2}}
+.rres{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+@media(max-width:560px){.rcalc{grid-template-columns:minmax(0,1fr)}}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:600;display:none;z-index:20;max-width:calc(100% - 32px)}
 .toast.on{display:block}
 footer{color:var(--mut);font-size:13px;text-align:center;padding:0 16px 40px}
@@ -271,8 +276,9 @@ footer{color:var(--mut);font-size:13px;text-align:center;padding:0 16px 40px}
       <label class="f"><span>Stück pro Packung</span><input id="a-per" type="number" min="1" step="1" inputmode="numeric" placeholder="1"></label>
       <label class="f"><span>Packungspreis €</span><input id="a-pack" type="number" min="0" step="0.01" inputmode="decimal"></label>
       <div class="calc w" id="a-unit"></div>
-      <label class="f"><span>NEM pro Stück (g)</span><input id="a-nem" type="number" min="0" step="0.1" inputmode="decimal"></label>
+      <label class="f"><span>NEM pro volle Packung (g)</span><input id="a-nem" type="number" min="0" step="0.1" inputmode="decimal"></label>
       <label class="f"><span>Mindestbestand (Stück)</span><input id="a-min" type="number" min="0" inputmode="numeric"></label>
+      <div class="calc w" id="a-nemunit"></div>
       <label class="f w"><span>Notiz / Bezugsquelle</span><input id="a-note"></label>
       <div class="bookrow w" id="a-bookrow" hidden><label class="f"><span>Jetzt einbuchen: volle Packungen</span><input id="a-bookpacks" type="number" min="0" inputmode="numeric"></label><label class="f"><span>+ lose Einzelstücke</span><input id="a-bookloose" type="number" min="0" value="0" inputmode="numeric"></label><p class="hint" style="grid-column:1/-1">Packung unvollständig? Volle Packungen auf 0 und die vorhandenen Stück als lose Einzelstücke eintragen.</p></div>
       <p class="msg" id="a-msg"></p>
@@ -308,7 +314,7 @@ footer{color:var(--mut);font-size:13px;text-align:center;padding:0 16px 40px}
   </form>
 </dialog>
 <div class="toast" id="toast"></div>
-<footer>Privater Feuerwerk-Tracker · Version 1.2 · NEM = Netto-Explosivstoffmasse laut Verpackung</footer>
+<footer>Privater Feuerwerk-Tracker · Version 1.3 · NEM = Netto-Explosivstoffmasse laut Verpackung</footer>
 
 <script src="zxing.min.js"></script>
 <script>
@@ -348,6 +354,8 @@ function dbStore(db){
 const arts=()=>Object.values(S.articles);
 const findArt=bc=>S.articles[aid(bc)];
 const perOf=a=>Math.max(1,parseInt(a&&a.per)||1);
+const g=x=>x.toLocaleString('de-DE',{maximumFractionDigits:2});
+const nemPer=a=>a&&a.nem!==''&&a.nem!=null?(+a.nem||0)/perOf(a):0;
 const packOf=a=>a.pack!==''&&a.pack!=null?+a.pack:(a.price!==''&&a.price!=null?+a.price*perOf(a):'');
 function parts(m,per){
   if(m.packs!=null)return{p:+m.packs||0,l:+m.loose||0};
@@ -379,7 +387,7 @@ function status(a,st,op){
 function render(){
   let stk=0,val=0,nem=0,low=0;
   const rows=arts().map(a=>{const st=stock(a.bc),op=openOrd(a.bc),p=unitPrice(a),s=status(a,st,op);
-    stk+=st;val+=st*p;nem+=st*(+a.nem||0);if(s[0]==='Leer'||s[0]==='Nachkaufen')low++;
+    stk+=st;val+=st*p;nem+=st*nemPer(a);if(s[0]==='Leer'||s[0]==='Nachkaufen')low++;
     return{a,st,op,p,s}}).sort((x,y)=>(x.a.name||'').localeCompare(y.a.name||'','de'));
   $('#k-art').textContent=num(rows.length);$('#k-stk').textContent=num(stk);
   $('#k-val').textContent=eur(val);$('#k-nem').textContent=num(nem/1000,2)+' kg';
@@ -389,9 +397,9 @@ function render(){
   const vis=rows.filter(r=>(!q||[r.a.name,r.a.brand,r.a.bc].join(' ').toLowerCase().includes(q))&&(!ft||r.a.type===ft)&&(!fs||r.s[0]===fs));
   const sub=(lbl,small,val,k)=>`<div class="srow"><span class="sl">${lbl}${small?`<small>${small}</small>`:''}</span><span class="sv">${esc(val)}</span><div class="mini"><button data-adj="${k}:-1" aria-label="${lbl} weniger">−</button><button data-adj="${k}:1" aria-label="${lbl} mehr">+</button></div></div>`;
   $('#arts').innerHTML=vis.length?vis.map(r=>{const v=inv(r.a.bc),per=v.per;return`<div class="item art" data-id="${esc(aid(r.a.bc))}">
-    <div class="ahead"><div><div class="n">${esc(r.a.name)}</div><div class="m">${esc([r.a.brand,r.a.type,r.a.cat,r.a.content,r.p?eur(r.p)+'/Stk':''].filter(Boolean).join(' · '))}${r.op?` · ${esc(r.op)} Pack. bestellt`:''}</div></div><span class="pill ${r.s[1]}">${r.s[0]}</span></div>
+    <div class="ahead"><div><div class="n">${esc(r.a.name)}</div><div class="m">${esc([r.a.brand,r.a.type,r.a.cat,r.a.content,r.p?eur(r.p)+'/Stk':'',nemPer(r.a)?'NEM '+g(nemPer(r.a))+' g/Stk':''].filter(Boolean).join(' · '))}${r.op?` · ${esc(r.op)} Pack. bestellt`:''}</div></div><span class="pill ${r.s[1]}">${r.s[0]}</span></div>
     <div class="subs">${per>1?sub('Volle Packungen','à '+per+' Stück',v.p,'p')+sub('Lose Einzelstücke','',v.l,'l'):sub('Stück','',v.p+v.l,'p')}</div>
-    <div class="afoot"><span>Gesamt <b>${esc(v.t)} Stück</b>${r.p?' · '+esc(eur(v.t*r.p)):''}</span><div class="row">${per>1&&v.p>0?'<button class="btn ghost" data-openpack>Packung öffnen</button>':''}<button class="btn ghost" data-edit>Bearbeiten</button></div></div></div>`}).join('')
+    <div class="afoot"><span>Gesamt <b>${esc(v.t)} Stück</b>${r.p?' · '+esc(eur(v.t*r.p)):''}${nemPer(r.a)?' · NEM '+esc(g(v.t*nemPer(r.a)))+' g':''}</span><div class="row">${per>1&&v.p>0?'<button class="btn ghost" data-openpack>Packung öffnen</button>':''}<button class="btn ghost" data-edit>Bearbeiten</button></div></div></div>`}).join('')
     :`<div class="empty">${rows.length?'Keine Treffer.':'Noch keine Artikel. Scanne einen Barcode oder lege mit „+ Artikel“ einen an.'}</div>`;
 
   const mv=Object.values(S.moves).sort((a,b)=>b.ts-a.ts).slice(0,20);
@@ -525,8 +533,10 @@ function openArt(a,bc){
 function updUnit(){
   const per=Math.max(1,parseInt($('#a-per').value)||1),pk=$('#a-pack').value;
   $('#a-unit').innerHTML=pk!==''?`Stückpreis: <b>${esc(eur(+pk/per))}</b> pro Stück`:'Stückpreis = Packungspreis ÷ Stück pro Packung';
+  const nm=$('#a-nem').value;
+  $('#a-nemunit').innerHTML=nm!==''?`NEM: <b>${esc(g(+nm/per))} g</b> pro Stück`+(per>1?` <span style="font-size:13px">(${esc(g(+nm))} g ÷ ${per} Stück)</span>`:''):'NEM pro Stück = NEM pro Packung ÷ Stück pro Packung';
 }
-['#a-per','#a-pack'].forEach(x=>$(x).addEventListener('input',updUnit));
+['#a-per','#a-pack','#a-nem'].forEach(x=>$(x).addEventListener('input',updUnit));
 $$('[data-close]').forEach(b=>b.addEventListener('click',()=>b.closest('dialog').close()));
 function updGoogle(){$('#a-google').href='https://www.google.com/search?q='+encodeURIComponent($('#a-bc').value.trim()+' Feuerwerk')}
 $('#a-bc').addEventListener('input',updGoogle);
@@ -602,12 +612,13 @@ $('#cform').addEventListener('submit',e=>{
 });
 $('#cdlg').addEventListener('close',()=>{conf=null;if(!location.hash||location.hash==='#scannen')$('#code').focus()});
 
-/* ---------- Stückpreis-Rechner ---------- */
+/* ---------- Rechner pro Stück ---------- */
 function updCalc(){
   const pk=$('#r-pack').value,per=parseInt($('#r-per').value)||0;
   $('#r-out').textContent=pk!==''&&per>0?eur(+pk/per):'–';
+  const nm=$('#r-nem').value;$('#r-nout').textContent=nm!==''&&per>0?g(+nm/per)+' g':'–';
 }
-['#r-pack','#r-per'].forEach(x=>$(x).addEventListener('input',updCalc));
+['#r-pack','#r-per','#r-nem'].forEach(x=>$(x).addEventListener('input',updCalc));
 
 /* ---------- Bestellungen ---------- */
 $('#o-date').value=today();
@@ -628,9 +639,9 @@ $('#ords').addEventListener('click',e=>{
 /* ---------- Export / Import ---------- */
 async function copy(t,ok){try{await navigator.clipboard.writeText(t);toast(ok)}catch(e){$('#imp').value=t;toast('Kopieren blockiert – Text steht im Feld unten')}}
 $('#cpcsv').addEventListener('click',()=>{
-  const h=['Barcode','Artikel','Marke','Typ','Kategorie','Inhalt','Stück/Packung','Packungspreis','NEM g/Stk','Stückpreis','Volle Packungen','Lose Stück','Bestand Stück','Bestellt Stück','Status'];
+  const h=['Barcode','Artikel','Marke','Typ','Kategorie','Inhalt','Stück/Packung','Packungspreis','NEM g/Packung','NEM g/Stk','Stückpreis','Volle Packungen','Lose Stück','Bestand Stück','Bestellt Stück','Status'];
   const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
-  const lines=arts().map(a=>{const st=stock(a.bc),op=openOrd(a.bc);const pk=packOf(a);return[a.bc,a.name,a.brand,a.type,a.cat,a.content,perOf(a),pk===''?'':num(pk,2),a.nem,num(unitPrice(a),2),inv(a.bc).p,inv(a.bc).l,st,op*perOf(a),status(a,st,op)[0]].map(q).join(';')});
+  const lines=arts().map(a=>{const st=stock(a.bc),op=openOrd(a.bc);const pk=packOf(a);return[a.bc,a.name,a.brand,a.type,a.cat,a.content,perOf(a),pk===''?'':num(pk,2),a.nem,nemPer(a)?g(nemPer(a)):'',num(unitPrice(a),2),inv(a.bc).p,inv(a.bc).l,st,op*perOf(a),status(a,st,op)[0]].map(q).join(';')});
   copy([h.map(q).join(';'),...lines].join('\n'),'CSV kopiert – in Excel einfügen');
 });
 $('#cpjson').addEventListener('click',()=>copy(JSON.stringify({v:1,...S}),'Backup kopiert'));
