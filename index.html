@@ -155,15 +155,25 @@ h2{font-size:24px;margin:28px 0 12px}
 .tools{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
 .tools input,.tools select,.f input,.f select,.f textarea{min-height:44px;font-size:16px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--s1)}
 .tools input{flex:1 1 220px}
-.art{grid-template-columns:minmax(0,1fr) auto auto auto;cursor:pointer}
-.art:hover{border-color:var(--mut)}
+.art{display:block;padding:0;overflow:hidden}
+.ahead{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;padding:14px 14px 10px}
+.subs{border-top:1px solid var(--line)}
+.srow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:6px 8px 6px 28px;border-bottom:1px solid var(--line);position:relative}
+.srow::before{content:"";position:absolute;left:14px;top:0;bottom:50%;width:8px;border-left:2px solid var(--line);border-bottom:2px solid var(--line);border-bottom-left-radius:6px}
+.sl{color:var(--mut);font-size:14px}.sl small{display:block;font-size:12px}
+.sv{font:800 22px Outfit,sans-serif;min-width:2ch;text-align:right}
+.mini{display:flex;gap:4px}
+.mini button{width:44px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--s2);font-size:20px;font-weight:600}
+.mini button:hover{border-color:var(--mut)}
+.afoot{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:10px 14px;background:color-mix(in srgb,var(--bg) 55%,var(--s1))}
+.afoot b{font:800 18px Outfit,sans-serif}.afoot .btn{min-height:38px;padding:6px 12px;font-size:14px}
 .pill{font-size:13px;font-weight:600;padding:4px 10px;border-radius:99px;white-space:nowrap}
 .p-ok{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
 .p-warn{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
 .p-bad{background:color-mix(in srgb,var(--acc) 20%,transparent);color:#ff8a72}
 .p-blue{background:color-mix(in srgb,var(--blue) 18%,transparent);color:var(--blue)}
 .val{color:var(--mut);font-size:14px;text-align:right;min-width:7ch}
-@media(max-width:560px){.art{grid-template-columns:minmax(0,1fr) auto}.art .val{display:none}.art .pill{grid-column:1;justify-self:start}}
+
 </style>
 <section data-view="bestand">
   <div class="tools">
@@ -231,14 +241,15 @@ dialog::backdrop{background:rgb(8 5 15/.7)}
 .msg{grid-column:span 2;font-size:14px;color:var(--mut);margin:0}
 .calc{background:var(--bg);border:1px dashed var(--line);border-radius:12px;padding:10px 14px;color:var(--mut);font-size:15px}
 .calc b{color:var(--ok);font:800 20px Outfit,sans-serif}
-.bookrow{display:grid;grid-template-columns:minmax(0,180px) minmax(0,1fr);gap:12px;align-items:end;background:color-mix(in srgb,var(--ok) 10%,transparent);border:1px solid color-mix(in srgb,var(--ok) 35%,transparent);border-radius:12px;padding:12px}
+.bookrow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:end;background:color-mix(in srgb,var(--ok) 10%,transparent);border:1px solid color-mix(in srgb,var(--ok) 35%,transparent);border-radius:12px;padding:12px}
 .bookrow[hidden]{display:none}
-@media(max-width:520px){.bookrow{grid-template-columns:minmax(0,1fr)}}
+
 .cname{font:800 26px/1.1 Outfit,sans-serif}
 .cnow{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;background:var(--bg);border-radius:12px;padding:12px 14px}
 .cnow b{font:800 30px/1 Outfit,sans-serif}.cnow .arrow{color:var(--mut)}
 .cnow .to{color:var(--ok)}.cnow .to.neg{color:var(--acc)}
 #c-modes{grid-column:span 2}
+#c-lbox[hidden]{display:none}
 .rcalc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:end;margin-top:12px}
 .rout{background:var(--bg);border-radius:12px;padding:8px 14px;min-height:44px}
 .rout b{display:block;font:800 26px/1.15 Outfit,sans-serif;color:var(--ok)}.rout span{color:var(--mut);font-size:13px}
@@ -263,7 +274,7 @@ footer{color:var(--mut);font-size:13px;text-align:center;padding:0 16px 40px}
       <label class="f"><span>NEM pro Stück (g)</span><input id="a-nem" type="number" min="0" step="0.1" inputmode="decimal"></label>
       <label class="f"><span>Mindestbestand (Stück)</span><input id="a-min" type="number" min="0" inputmode="numeric"></label>
       <label class="f w"><span>Notiz / Bezugsquelle</span><input id="a-note"></label>
-      <div class="bookrow w" id="a-bookrow" hidden><label class="f"><span>Jetzt einbuchen (Stück)</span><input id="a-bookqty" type="number" min="1" inputmode="numeric"></label><p class="hint">Vorgabe: Packungen × Stück pro Packung. Fehlt etwas in der Packung, einfach die echte Stückzahl eintragen.</p></div>
+      <div class="bookrow w" id="a-bookrow" hidden><label class="f"><span>Jetzt einbuchen: volle Packungen</span><input id="a-bookpacks" type="number" min="0" inputmode="numeric"></label><label class="f"><span>+ lose Einzelstücke</span><input id="a-bookloose" type="number" min="0" value="0" inputmode="numeric"></label><p class="hint" style="grid-column:1/-1">Packung unvollständig? Volle Packungen auf 0 und die vorhandenen Stück als lose Einzelstücke eintragen.</p></div>
       <p class="msg" id="a-msg"></p>
     </div>
     <div class="df">
@@ -288,8 +299,8 @@ footer{color:var(--mut);font-size:13px;text-align:center;padding:0 16px 40px}
         <button type="button" data-m="Abgebrannt">Abgebrannt −</button>
         <button type="button" data-m="Abgegeben">Abgegeben −</button>
       </div>
-      <div class="f"><span>Packungen</span><div class="step"><button type="button" id="c-pm" aria-label="weniger">−</button><input id="c-packs" type="number" min="1" value="1" inputmode="numeric" aria-label="Packungen"><button type="button" id="c-pp" aria-label="mehr">+</button></div></div>
-      <label class="f"><span>Stück gesamt</span><input id="c-qty" type="number" min="1" inputmode="numeric"></label>
+      <div class="f"><span id="c-plbl">Volle Packungen</span><div class="step"><button type="button" id="c-pm" aria-label="weniger">−</button><input id="c-packs" type="number" min="0" value="1" inputmode="numeric" aria-label="Packungen"><button type="button" id="c-pp" aria-label="mehr">+</button></div></div>
+      <div class="f" id="c-lbox"><span>Lose Einzelstücke</span><div class="step"><button type="button" id="c-lm" aria-label="weniger">−</button><input id="c-loose" type="number" min="0" value="0" inputmode="numeric" aria-label="Lose Einzelstücke"><button type="button" id="c-lp" aria-label="mehr">+</button></div></div>
       <div class="cnow w"><span class="lbl">Bestand</span><b id="c-from">0</b><span class="arrow">→</span><b class="to" id="c-to">0</b><span class="lbl">Stück</span></div>
       <p class="msg" id="c-hint"></p>
     </div>
@@ -297,7 +308,7 @@ footer{color:var(--mut);font-size:13px;text-align:center;padding:0 16px 40px}
   </form>
 </dialog>
 <div class="toast" id="toast"></div>
-<footer>Privater Feuerwerk-Tracker · Version 1.1 · NEM = Netto-Explosivstoffmasse laut Verpackung</footer>
+<footer>Privater Feuerwerk-Tracker · Version 1.2 · NEM = Netto-Explosivstoffmasse laut Verpackung</footer>
 
 <script src="zxing.min.js"></script>
 <script>
@@ -312,7 +323,7 @@ const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const aid=bc=>'a'+bc.replace(/[^\w-]/g,'_');
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const S={articles:{},moves:{},orders:{}};
-let store=null, mode='Eingang', editing=null, pending=null, lastMove=null;
+let store=null, mode='Eingang', editing=null, pending=null, lastMoves=[];
 
 /* ---------- Speicher: Claude-Datenbank oder lokal ---------- */
 function localStore(){
@@ -338,7 +349,21 @@ const arts=()=>Object.values(S.articles);
 const findArt=bc=>S.articles[aid(bc)];
 const perOf=a=>Math.max(1,parseInt(a&&a.per)||1);
 const packOf=a=>a.pack!==''&&a.pack!=null?+a.pack:(a.price!==''&&a.price!=null?+a.price*perOf(a):'');
-const stock=bc=>Object.values(S.moves).reduce((s,m)=>m.bc===bc?s+(+m.qty||0):s,0);
+function parts(m,per){
+  if(m.packs!=null)return{p:+m.packs||0,l:+m.loose||0};
+  const q=+m.qty||0,p=Math.trunc(q/per);return{p,l:q-p*per};
+}
+function inv(bc){
+  const a=findArt(bc),per=perOf(a||{});let p=0,l=0;
+  Object.values(S.moves).forEach(m=>{if(m.bc===bc){const x=parts(m,per);p+=x.p;l+=x.l}});
+  return{p,l,t:p*per+l,per};
+}
+const stock=bc=>inv(bc).t;
+function fmtParts(p,l,per,signed){
+  const sg=n=>signed?(n>0?'+':n<0?'−':''):(n<0?'−':''),A=Math.abs;
+  if(per===1)return sg(p+l)+A(p+l)+' Stk';
+  const o=[];if(p)o.push(sg(p)+A(p)+' Pack.');if(l||!p)o.push(sg(l)+A(l)+' Stk');return o.join(' ');
+}
 const openOrd=bc=>Object.values(S.orders).reduce((s,o)=>o.bc===bc&&!o.delivered?s+(+o.qty||0):s,0);
 function unitPrice(a){
   let q=0,t=0;Object.values(S.orders).forEach(o=>{if(o.bc===a.bc&&o.total!==''&&o.total!=null){q+=(+o.qty||0)*perOf(a);t+=+o.total||0}});
@@ -362,15 +387,17 @@ function render(){
 
   const q=$('#q').value.trim().toLowerCase(),ft=$('#ft').value,fs=$('#fs').value;
   const vis=rows.filter(r=>(!q||[r.a.name,r.a.brand,r.a.bc].join(' ').toLowerCase().includes(q))&&(!ft||r.a.type===ft)&&(!fs||r.s[0]===fs));
-  $('#arts').innerHTML=vis.length?vis.map(r=>`<div class="item art" tabindex="0" data-id="${esc(aid(r.a.bc))}">
-    <div><div class="n">${esc(r.a.name)}</div><div class="m">${esc([r.a.brand,r.a.type,r.a.cat,r.a.content,perOf(r.a)>1?perOf(r.a)+' Stk/Pack':'',r.p?eur(r.p)+'/Stk':''].filter(Boolean).join(' · '))}${r.op?` · ${esc(r.op)} Pack. bestellt`:''}</div></div>
-    <span class="pill ${r.s[1]}">${r.s[0]}</span><span class="val">${r.p?esc(eur(r.st*r.p)):''}</span><span class="qty">${esc(r.st)}</span></div>`).join('')
+  const sub=(lbl,small,val,k)=>`<div class="srow"><span class="sl">${lbl}${small?`<small>${small}</small>`:''}</span><span class="sv">${esc(val)}</span><div class="mini"><button data-adj="${k}:-1" aria-label="${lbl} weniger">−</button><button data-adj="${k}:1" aria-label="${lbl} mehr">+</button></div></div>`;
+  $('#arts').innerHTML=vis.length?vis.map(r=>{const v=inv(r.a.bc),per=v.per;return`<div class="item art" data-id="${esc(aid(r.a.bc))}">
+    <div class="ahead"><div><div class="n">${esc(r.a.name)}</div><div class="m">${esc([r.a.brand,r.a.type,r.a.cat,r.a.content,r.p?eur(r.p)+'/Stk':''].filter(Boolean).join(' · '))}${r.op?` · ${esc(r.op)} Pack. bestellt`:''}</div></div><span class="pill ${r.s[1]}">${r.s[0]}</span></div>
+    <div class="subs">${per>1?sub('Volle Packungen','à '+per+' Stück',v.p,'p')+sub('Lose Einzelstücke','',v.l,'l'):sub('Stück','',v.p+v.l,'p')}</div>
+    <div class="afoot"><span>Gesamt <b>${esc(v.t)} Stück</b>${r.p?' · '+esc(eur(v.t*r.p)):''}</span><div class="row">${per>1&&v.p>0?'<button class="btn ghost" data-openpack>Packung öffnen</button>':''}<button class="btn ghost" data-edit>Bearbeiten</button></div></div></div>`}).join('')
     :`<div class="empty">${rows.length?'Keine Treffer.':'Noch keine Artikel. Scanne einen Barcode oder lege mit „+ Artikel“ einen an.'}</div>`;
 
   const mv=Object.values(S.moves).sort((a,b)=>b.ts-a.ts).slice(0,20);
   $('#moves').innerHTML=mv.length?mv.map(m=>{const a=findArt(m.bc);const d=new Date(m.ts);
     return`<div class="item"><div><div class="n">${esc(a?a.name:m.bc)}</div><div class="m">${esc(m.kind)} · ${d.toLocaleDateString('de-DE')} ${d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})}${m.note?' · '+esc(m.note):''}</div></div>
-    <span class="qty ${m.qty<0?'neg':'pos'}">${m.qty>0?'+':''}${esc(m.qty)}</span><button class="x" data-delm="${esc(m.id)}" aria-label="Buchung löschen">✕</button></div>`}).join('')
+    <span class="qty ${(+m.qty||0)<0?'neg':'pos'}" style="font-size:16px;white-space:nowrap">${esc(fmtParts(parts(m,perOf(a||{})).p,parts(m,perOf(a||{})).l,perOf(a||{}),true))}</span><button class="x" data-delm="${esc(m.id)}" aria-label="Buchung löschen">✕</button></div>`}).join('')
     :'<div class="empty">Noch keine Buchungen.</div>';
 
   const os=Object.values(S.orders).sort((a,b)=>(a.delivered-b.delivered)||String(b.date).localeCompare(String(a.date)));
@@ -393,13 +420,22 @@ addEventListener('hashchange',show);
 
 /* ---------- Buchen ---------- */
 let tt;function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),2600)}
-function book(bc,qty,kind,note=''){
+function bookParts(bc,p,l,kind,note=''){
+  const per=perOf(findArt(bc)||{});if(per===1){p+=l;l=0}
+  const id=uid('m');store.set('moves',id,{id,bc,kind,packs:p,loose:l,qty:p*per+l,ts:Date.now(),note});return id;
+}
+function book(bc,packs,loose,kind,note=''){
   if(!store)return toast('Daten laden noch …');
-  const sign=kind==='Eingang'?1:-1, id=uid('m'), m={id,bc,kind,qty:qty*sign,ts:Date.now(),note};
-  store.set('moves',id,m);lastMove=id;
-  const a=findArt(bc), after=stock(bc)+(S.moves[id]?0:m.qty), r=$('#res');
-  r.className='result on'+(m.qty<0?' neg':'');
-  r.innerHTML=`<span class="big">${m.qty>0?'+':''}${esc(m.qty)}</span><div class="txt"><b>${esc(a?a.name:bc)}</b><small>${esc(Math.abs(m.qty))} Stück ${esc(kind)} · Bestand jetzt ${esc(after)} Stück</small></div><button class="btn ghost" id="undo">Rückgängig</button>`;
+  const a=findArt(bc),per=perOf(a||{}),sign=kind==='Eingang'?1:-1,ids=[];
+  packs=Math.max(0,packs|0);loose=Math.max(0,loose|0);
+  if(sign<0&&per>1&&loose>0){
+    const cur=inv(bc),freeL=cur.l,freeP=cur.p-packs;
+    if(loose>freeL&&freeP>0){const n=Math.min(freeP,Math.ceil((loose-freeL)/per));ids.push(bookParts(bc,-n,n*per,'Packung geöffnet','automatisch'));toast(n+' Packung'+(n>1?'en':'')+' automatisch geöffnet')}
+  }
+  ids.push(bookParts(bc,sign*packs,sign*loose,kind,note));lastMoves=ids;
+  const v=inv(bc),r=$('#res');
+  r.className='result on'+(sign<0?' neg':'');
+  r.innerHTML=`<span class="big" style="font-size:26px">${esc(fmtParts(sign*packs,sign*loose,per,true))}</span><div class="txt"><b>${esc(a?a.name:bc)}</b><small>${esc(kind)} · Bestand jetzt ${esc(fmtParts(v.p,v.l,per))} (${esc(v.t)} Stück)</small></div><button class="btn ghost" id="undo">Rückgängig</button>`;
   $('#qty').value=1;
 }
 function handleCode(raw){
@@ -415,7 +451,7 @@ $('#go').addEventListener('click',()=>{handleCode($('#code').value);$('#code').v
 $('#modes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;mode=b.dataset.m;$$('#modes button').forEach(x=>x.setAttribute('aria-pressed',x===b));$('#code').focus()});
 $('#qm').addEventListener('click',()=>{$('#qty').value=Math.max(1,(+$('#qty').value||1)-1)});
 $('#qp').addEventListener('click',()=>{$('#qty').value=(+$('#qty').value||1)+1});
-$('#res').addEventListener('click',e=>{if(e.target.id==='undo'&&lastMove){store.del('moves',lastMove);lastMove=null;$('#res').className='result';toast('Buchung zurückgenommen')}});
+$('#res').addEventListener('click',e=>{if(e.target.id==='undo'&&lastMoves.length){lastMoves.forEach(id=>store.del('moves',id));lastMoves=[];$('#res').className='result';toast('Buchung zurückgenommen')}});
 $('#moves').addEventListener('click',e=>{const id=e.target.closest('[data-delm]')?.dataset.delm;if(id){store.del('moves',id);toast('Buchung gelöscht')}});
 
 /* ---------- Kamera / Foto ---------- */
@@ -475,12 +511,12 @@ $('#a-type').innerHTML=TYPES.map(t=>`<option>${t}</option>`).join('');
 $('#a-cat').innerHTML=CATS.map(t=>`<option>${t}</option>`).join('');
 $('#ft').innerHTML+=TYPES.map(t=>`<option>${t}</option>`).join('');
 const F=['bc','name','brand','type','cat','content','per','pack','nem','min','note'];
-let bookTouched=false;
+
 function openArt(a,bc){
   editing=a?aid(a.bc):null;
   const d=a?{...a,per:perOf(a),pack:packOf(a)}:{bc,type:'Batterie',cat:'F2',per:1};
   F.forEach(k=>$('#a-'+k).value=d[k]??'');
-  bookTouched=false;$('#a-bookrow').hidden=!pending;updUnit();
+  $('#a-bookrow').hidden=!pending;if(pending){$('#a-bookpacks').value=pending.packs;$('#a-bookloose').value=0}updUnit();
   $('#dtitle').textContent=a?'Artikel bearbeiten':(bc?'Neuer Barcode':'Neuer Artikel');
   $('#a-msg').textContent=!a&&bc?'Dieser Barcode ist noch unbekannt. Nach dem Speichern wird die Buchung automatisch ausgeführt.':'';
   $('#a-del').hidden=!a;$('#a-del').textContent='Löschen';
@@ -489,10 +525,8 @@ function openArt(a,bc){
 function updUnit(){
   const per=Math.max(1,parseInt($('#a-per').value)||1),pk=$('#a-pack').value;
   $('#a-unit').innerHTML=pk!==''?`Stückpreis: <b>${esc(eur(+pk/per))}</b> pro Stück`:'Stückpreis = Packungspreis ÷ Stück pro Packung';
-  if(pending&&!bookTouched)$('#a-bookqty').value=pending.packs*per;
 }
 ['#a-per','#a-pack'].forEach(x=>$(x).addEventListener('input',updUnit));
-$('#a-bookqty').addEventListener('input',()=>bookTouched=true);
 $$('[data-close]').forEach(b=>b.addEventListener('click',()=>b.closest('dialog').close()));
 function updGoogle(){$('#a-google').href='https://www.google.com/search?q='+encodeURIComponent($('#a-bc').value.trim()+' Feuerwerk')}
 $('#a-bc').addEventListener('input',updGoogle);
@@ -508,7 +542,7 @@ $('#aform').addEventListener('submit',e=>{
   if(editing&&editing!==id)store.del('articles',editing);
   o.id=id;store.set('articles',id,o);
   $('#dlg').close('save');toast('Artikel gespeichert');
-  if(pending){const p=pending,q=Math.max(1,parseInt($('#a-bookqty').value)||p.packs*o.per);pending=null;book(o.bc,q,p.kind)}
+  if(pending){const p=pending,bp=parseInt($('#a-bookpacks').value)||0,bl=parseInt($('#a-bookloose').value)||0;pending=null;if(bp+bl>0)setTimeout(()=>book(o.bc,bp,bl,p.kind),0)}
 });
 $('#a-del').addEventListener('click',e=>{
   if(e.target.textContent==='Löschen'){e.target.textContent='Wirklich löschen?';return}
@@ -524,38 +558,47 @@ $('#a-online').addEventListener('click',async()=>{
   }catch(err){$('#a-msg').textContent='Online-Datenbank nicht erreichbar oder Tageslimit erreicht. Nutze die Google-Suche.'}
 });
 $('#newart').addEventListener('click',()=>openArt(null,''));
-$('#arts').addEventListener('click',e=>{const id=e.target.closest('[data-id]')?.dataset.id;if(id&&S.articles[id])openArt(S.articles[id])});
-$('#arts').addEventListener('keydown',e=>{if(e.key==='Enter'){const id=e.target.dataset.id;if(id&&S.articles[id])openArt(S.articles[id])}});
+$('#arts').addEventListener('click',e=>{
+  const card=e.target.closest('[data-id]'),a=card&&S.articles[card.dataset.id];if(!a)return;
+  if(e.target.closest('[data-edit]'))return openArt(a);
+  const per=perOf(a),v=inv(a.bc);
+  if(e.target.closest('[data-openpack]')){if(v.p>0){bookParts(a.bc,-1,per,'Packung geöffnet');toast('Packung geöffnet: +'+per+' lose Stück')}return}
+  const adj=e.target.closest('[data-adj]')?.dataset.adj;if(!adj)return;
+  const[k,d]=adj.split(':'),n=+d;
+  if(n<0&&k==='p'&&v.p<=0)return toast('Keine vollen Packungen da');
+  if(n<0&&k==='l'&&v.l<=0)return toast(v.p>0?'Keine losen Stück – erst „Packung öffnen“':'Keine losen Stück da');
+  bookParts(a.bc,k==='p'?n:0,k==='l'?n:0,'Korrektur','manuell');
+});
 ['#q','#ft','#fs'].forEach(s=>$(s).addEventListener('input',render));
 
 /* ---------- Bestätigung beim erneuten Scannen ---------- */
-let conf=null,cTouched=false,cMode='Eingang';
+let conf=null,cMode='Eingang';
 function setCMode(m){cMode=m;$$('#c-modes button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m))}
+const cnum=id=>Math.max(0,parseInt($(id).value)||0);
 function updConf(){
   if(!conf)return;
-  const per=perOf(conf),packs=Math.max(1,parseInt($('#c-packs').value)||1);
-  if(!cTouched)$('#c-qty').value=packs*per;
-  const q=Math.max(0,parseInt($('#c-qty').value)||0),st=stock(conf.bc),to=st+(cMode==='Eingang'?q:-q);
-  $('#c-from').textContent=st;$('#c-to').textContent=to;$('#c-to').classList.toggle('neg',to<st);
-  $('#c-hint').textContent=per>1?'Stück gesamt = Packungen × '+per+'. Fehlt etwas in der Packung, einfach die echte Stückzahl eintragen.':'';
+  const per=perOf(conf),p=cnum('#c-packs'),l=per>1?cnum('#c-loose'):0,q=p*per+l,v=inv(conf.bc),sg=cMode==='Eingang'?1:-1,to=v.t+sg*q;
+  $('#c-from').textContent=v.t;$('#c-to').textContent=to;$('#c-to').classList.toggle('neg',to<v.t);
+  let np=v.p+sg*p,nl=v.l+sg*l;
+  if(sg<0&&nl<0&&np>0){const n=Math.min(np,Math.ceil(-nl/per));np-=n;nl+=n*per}
+  $('#c-hint').textContent=per>1?`Danach: ${np} volle Packung${np===1?'':'en'} + ${nl} lose Stück`+(sg<0&&l>v.l&&v.p>p?' (Packung wird automatisch geöffnet)':''):'';
 }
 function openConfirm(a,packs){
-  conf=a;cTouched=false;
+  conf=a;const per=perOf(a);
   $('#c-name').textContent=a.name||a.bc;
-  $('#c-meta').textContent=[a.brand,a.type,a.content,perOf(a)>1?perOf(a)+' Stück pro Packung':''].filter(Boolean).join(' · ');
-  $('#c-packs').value=packs;setCMode(mode);updConf();
+  $('#c-meta').textContent=[a.brand,a.type,a.content,per>1?per+' Stück pro Packung':''].filter(Boolean).join(' · ');
+  $('#c-plbl').textContent=per>1?'Volle Packungen':'Stück';$('#c-lbox').hidden=per===1;
+  $('#c-packs').value=packs;$('#c-loose').value=0;setCMode(mode);updConf();
   $('#cdlg').showModal();setTimeout(()=>$('#c-ok').focus(),30);
 }
 $('#c-modes').addEventListener('click',e=>{const b=e.target.closest('button');if(b){setCMode(b.dataset.m);updConf()}});
-$('#c-pm').addEventListener('click',()=>{$('#c-packs').value=Math.max(1,(parseInt($('#c-packs').value)||1)-1);updConf()});
-$('#c-pp').addEventListener('click',()=>{$('#c-packs').value=(parseInt($('#c-packs').value)||1)+1;updConf()});
-$('#c-packs').addEventListener('input',updConf);
-$('#c-qty').addEventListener('input',()=>{cTouched=true;updConf()});
+[['#c-pm','#c-packs',-1],['#c-pp','#c-packs',1],['#c-lm','#c-loose',-1],['#c-lp','#c-loose',1]].forEach(([b,f,d])=>$(b).addEventListener('click',()=>{$(f).value=Math.max(0,cnum(f)+d);updConf()}));
+['#c-packs','#c-loose'].forEach(f=>$(f).addEventListener('input',updConf));
 $('#cform').addEventListener('submit',e=>{
   e.preventDefault();
-  const q=parseInt($('#c-qty').value)||0;
-  if(q<1){$('#c-hint').textContent='Bitte eine Stückzahl ab 1 eintragen.';return}
-  const bc=conf.bc;$('#cdlg').close();book(bc,q,cMode);
+  const per=perOf(conf),p=cnum('#c-packs'),l=per>1?cnum('#c-loose'):0;
+  if(p+l<1){$('#c-hint').textContent='Bitte mindestens 1 Packung oder 1 Stück eintragen.';return}
+  const bc=conf.bc;$('#cdlg').close();book(bc,p,l,cMode);
 });
 $('#cdlg').addEventListener('close',()=>{conf=null;if(!location.hash||location.hash==='#scannen')$('#code').focus()});
 
@@ -578,16 +621,16 @@ $('#oform').addEventListener('submit',e=>{
 });
 $('#ords').addEventListener('click',e=>{
   const d=e.target.closest('[data-deliver]')?.dataset.deliver, x=e.target.closest('[data-delo]')?.dataset.delo;
-  if(d&&S.orders[d]){const o=S.orders[d];store.set('orders',d,{...o,delivered:true});book(o.bc,(+o.qty||1)*perOf(findArt(o.bc)||{}),'Eingang','Bestellung'+(o.shop?' '+o.shop:''));toast('Wareneingang gebucht')}
+  if(d&&S.orders[d]){const o=S.orders[d];store.set('orders',d,{...o,delivered:true});book(o.bc,+o.qty||1,0,'Eingang','Bestellung'+(o.shop?' '+o.shop:''));toast('Wareneingang gebucht')}
   if(x){store.del('orders',x);toast('Bestellung gelöscht')}
 });
 
 /* ---------- Export / Import ---------- */
 async function copy(t,ok){try{await navigator.clipboard.writeText(t);toast(ok)}catch(e){$('#imp').value=t;toast('Kopieren blockiert – Text steht im Feld unten')}}
 $('#cpcsv').addEventListener('click',()=>{
-  const h=['Barcode','Artikel','Marke','Typ','Kategorie','Inhalt','Stück/Packung','Packungspreis','NEM g/Stk','Stückpreis','Bestand Stück','Bestellt Stück','Status'];
+  const h=['Barcode','Artikel','Marke','Typ','Kategorie','Inhalt','Stück/Packung','Packungspreis','NEM g/Stk','Stückpreis','Volle Packungen','Lose Stück','Bestand Stück','Bestellt Stück','Status'];
   const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
-  const lines=arts().map(a=>{const st=stock(a.bc),op=openOrd(a.bc);const pk=packOf(a);return[a.bc,a.name,a.brand,a.type,a.cat,a.content,perOf(a),pk===''?'':num(pk,2),a.nem,num(unitPrice(a),2),st,op*perOf(a),status(a,st,op)[0]].map(q).join(';')});
+  const lines=arts().map(a=>{const st=stock(a.bc),op=openOrd(a.bc);const pk=packOf(a);return[a.bc,a.name,a.brand,a.type,a.cat,a.content,perOf(a),pk===''?'':num(pk,2),a.nem,num(unitPrice(a),2),inv(a.bc).p,inv(a.bc).l,st,op*perOf(a),status(a,st,op)[0]].map(q).join(';')});
   copy([h.map(q).join(';'),...lines].join('\n'),'CSV kopiert – in Excel einfügen');
 });
 $('#cpjson').addEventListener('click',()=>copy(JSON.stringify({v:1,...S}),'Backup kopiert'));
