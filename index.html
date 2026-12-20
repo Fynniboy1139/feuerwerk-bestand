@@ -228,7 +228,13 @@ h2{font-size:24px;margin:28px 0 12px}
     <button class="btn pri" type="submit">Bestellen</button>
   </form>
   <datalist id="artlist"></datalist>
-  <p class="hint" style="margin-top:10px">„Geliefert“ bucht die Menge automatisch als Eingang. Der Ø-Stückpreis aus Bestellungen ersetzt den manuellen Preis.</p>
+  <p class="hint" style="margin-top:10px">„Geliefert“ bucht die Menge automatisch als Eingang. Artikel ohne Barcode: beim Auspacken einfach scannen und den bestellten Artikel antippen. Der Ø-Stückpreis aus Bestellungen ersetzt den manuellen Preis.</p>
+  <details class="card" style="margin-top:16px" id="oimpbox">
+    <summary style="cursor:pointer;font-weight:600">Bestellung importieren (Code von Claude)</summary>
+    <p class="hint" style="margin:12px 0">Schick Claude Screenshots deiner Bestellung. Den Code, den du zurückbekommst, hier einfügen – Artikel und Bestellungen werden komplett angelegt, nur der Barcode fehlt noch.</p>
+    <textarea id="oimp" rows="4" placeholder="Bestell-Code hier einfügen …" style="width:100%;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:10px;font-size:14px"></textarea>
+    <button class="btn pri" id="doimpo" style="margin-top:8px">Importieren</button>
+  </details>
   <h2>Offen &amp; geliefert</h2>
   <div class="list" id="ords"></div>
 </section>
@@ -254,6 +260,15 @@ dialog::backdrop{background:rgb(8 5 15/.7)}
 .cnow .to{color:var(--ok)}.cnow .to.neg{color:var(--acc)}
 #c-modes{grid-column:span 2}
 #c-lbox[hidden]{display:none}
+.match{background:color-mix(in srgb,var(--blue) 12%,transparent);border:1px solid color-mix(in srgb,var(--blue) 40%,transparent);border-radius:12px;padding:12px;display:grid;gap:8px}
+.match[hidden],.ordchk[hidden]{display:none}
+.mlist{display:grid;gap:6px}
+.mlist button{display:flex;justify-content:space-between;gap:10px;text-align:left;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--s2);font-weight:600}
+.mlist button span{color:var(--mut);font-weight:500;font-size:13px;white-space:nowrap}
+.mlist button:hover{border-color:var(--blue)}
+.ordchk{display:flex;gap:10px;align-items:center;background:color-mix(in srgb,var(--ok) 10%,transparent);border-radius:12px;padding:10px 12px;font-size:14px}
+.ordchk input{width:22px;height:22px;accent-color:var(--ok)}
+.p-nobc{background:color-mix(in srgb,var(--blue) 18%,transparent);color:var(--blue)}
 .rcalc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:end;margin-top:12px}
 .rout{background:var(--bg);border-radius:12px;padding:8px 14px;min-height:44px}
 .rout b{display:block;font:800 26px/1.15 Outfit,sans-serif;color:var(--ok)}.rout span{color:var(--mut);font-size:13px}
@@ -267,7 +282,8 @@ footer{color:var(--mut);font-size:13px;text-align:center;padding:0 16px 40px}
   <form method="dialog" id="aform">
     <div class="dh"><h3 id="dtitle">Neuer Artikel</h3><button class="x" type="button" data-close aria-label="Schließen">✕</button></div>
     <div class="db">
-      <label class="f w"><span>Barcode (EAN)</span><input id="a-bc" required></label>
+      <div class="match w" id="a-match" hidden><b>Gehört dieser Barcode zu einem bestellten Artikel?</b><div class="mlist" id="a-mlist"></div><span class="hint">Sonst unten als neuen Artikel anlegen.</span></div>
+      <label class="f w"><span>Barcode (EAN) – leer lassen, wenn noch nicht bekannt</span><input id="a-bc" inputmode="numeric" placeholder="Barcode scannen oder eintippen"></label>
       <label class="f w"><span>Artikelname</span><input id="a-name" required placeholder="z. B. Batterie 25 Schuss"></label>
       <label class="f"><span>Marke</span><input id="a-brand"></label>
       <label class="f"><span>Typ</span><select id="a-type"></select></label>
@@ -309,12 +325,13 @@ footer{color:var(--mut);font-size:13px;text-align:center;padding:0 16px 40px}
       <div class="f" id="c-lbox"><span>Lose Einzelstücke</span><div class="step"><button type="button" id="c-lm" aria-label="weniger">−</button><input id="c-loose" type="number" min="0" value="0" inputmode="numeric" aria-label="Lose Einzelstücke"><button type="button" id="c-lp" aria-label="mehr">+</button></div></div>
       <div class="cnow w"><span class="lbl">Bestand</span><b id="c-from">0</b><span class="arrow">→</span><b class="to" id="c-to">0</b><span class="lbl">Stück</span></div>
       <p class="msg" id="c-hint"></p>
+      <label class="ordchk w" id="c-ordrow" hidden><input type="checkbox" id="c-ord" checked> <span id="c-ordtxt"></span></label>
     </div>
     <div class="df"><span></span><div class="row"><button class="btn ghost" type="button" data-close>Abbrechen</button><button class="btn pri" value="ok" id="c-ok">Bestätigen</button></div></div>
   </form>
 </dialog>
 <div class="toast" id="toast"></div>
-<footer>Privater Feuerwerk-Tracker · Version 1.3 · NEM = Netto-Explosivstoffmasse laut Verpackung</footer>
+<footer>Privater Feuerwerk-Tracker · Version 1.4 · NEM = Netto-Explosivstoffmasse laut Verpackung</footer>
 
 <script src="zxing.min.js"></script>
 <script>
@@ -327,6 +344,9 @@ const eur=n=>n.toLocaleString('de-DE',{style:'currency',currency:'EUR'});
 const num=(n,d=0)=>n.toLocaleString('de-DE',{maximumFractionDigits:d,minimumFractionDigits:d});
 const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const aid=bc=>'a'+bc.replace(/[^\w-]/g,'_');
+const isNo=bc=>String(bc||'').startsWith('ohne-');
+const newNo=()=>'ohne-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const openOrders=bc=>Object.values(S.orders).filter(o=>o.bc===bc&&!o.delivered);
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const S={articles:{},moves:{},orders:{}};
 let store=null, mode='Eingang', editing=null, pending=null, lastMoves=[];
@@ -397,7 +417,7 @@ function render(){
   const vis=rows.filter(r=>(!q||[r.a.name,r.a.brand,r.a.bc].join(' ').toLowerCase().includes(q))&&(!ft||r.a.type===ft)&&(!fs||r.s[0]===fs));
   const sub=(lbl,small,val,k)=>`<div class="srow"><span class="sl">${lbl}${small?`<small>${small}</small>`:''}</span><span class="sv">${esc(val)}</span><div class="mini"><button data-adj="${k}:-1" aria-label="${lbl} weniger">−</button><button data-adj="${k}:1" aria-label="${lbl} mehr">+</button></div></div>`;
   $('#arts').innerHTML=vis.length?vis.map(r=>{const v=inv(r.a.bc),per=v.per;return`<div class="item art" data-id="${esc(aid(r.a.bc))}">
-    <div class="ahead"><div><div class="n">${esc(r.a.name)}</div><div class="m">${esc([r.a.brand,r.a.type,r.a.cat,r.a.content,r.p?eur(r.p)+'/Stk':'',nemPer(r.a)?'NEM '+g(nemPer(r.a))+' g/Stk':''].filter(Boolean).join(' · '))}${r.op?` · ${esc(r.op)} Pack. bestellt`:''}</div></div><span class="pill ${r.s[1]}">${r.s[0]}</span></div>
+    <div class="ahead"><div><div class="n">${esc(r.a.name)}</div><div class="m">${esc([r.a.brand,r.a.type,r.a.cat,r.a.content,r.p?eur(r.p)+'/Stk':'',nemPer(r.a)?'NEM '+g(nemPer(r.a))+' g/Stk':''].filter(Boolean).join(' · '))}${r.op?` · ${esc(r.op)} Pack. bestellt`:''}</div></div><div class="row" style="gap:6px;justify-content:flex-end">${isNo(r.a.bc)?'<span class="pill p-nobc">Barcode fehlt</span>':''}<span class="pill ${r.s[1]}">${r.s[0]}</span></div></div>
     <div class="subs">${per>1?sub('Volle Packungen','à '+per+' Stück',v.p,'p')+sub('Lose Einzelstücke','',v.l,'l'):sub('Stück','',v.p+v.l,'p')}</div>
     <div class="afoot"><span>Gesamt <b>${esc(v.t)} Stück</b>${r.p?' · '+esc(eur(v.t*r.p)):''}${nemPer(r.a)?' · NEM '+esc(g(v.t*nemPer(r.a)))+' g':''}</span><div class="row">${per>1&&v.p>0?'<button class="btn ghost" data-openpack>Packung öffnen</button>':''}<button class="btn ghost" data-edit>Bearbeiten</button></div></div></div>`}).join('')
     :`<div class="empty">${rows.length?'Keine Treffer.':'Noch keine Artikel. Scanne einen Barcode oder lege mit „+ Artikel“ einen an.'}</div>`;
@@ -410,8 +430,8 @@ function render(){
 
   const os=Object.values(S.orders).sort((a,b)=>(a.delivered-b.delivered)||String(b.date).localeCompare(String(a.date)));
   $('#ords').innerHTML=os.length?os.map(o=>{const a=findArt(o.bc);const per=perOf(a||{}),up=o.total&&o.qty?eur(o.total/(o.qty*per))+' / Stk':'';
-    return`<div class="item ord${o.delivered?' done':''}"><div><div class="n">${esc(a?a.name:o.bc)}</div><div class="m">${esc([o.shop,o.date?new Date(o.date+'T12:00').toLocaleDateString('de-DE'):'',up].filter(Boolean).join(' · '))}</div></div>
-    <span class="qty">${esc(o.qty)}×${per>1?`<small style="font:500 12px Inter;color:var(--mut);display:block">${esc(o.qty*per)} Stk</small>`:''}</span>${o.delivered?'<span class="pill p-ok">Geliefert</span>':`<button class="btn" data-deliver="${esc(o.id)}">Geliefert</button>`}<button class="x" data-delo="${esc(o.id)}" aria-label="Bestellung löschen">✕</button></div>`}).join('')
+    return`<div class="item ord${o.delivered?' done':''}"><div><div class="n">${esc(a?a.name:o.bc)}</div><div class="m">${a&&isNo(a.bc)?'<span class="pill p-nobc" style="font-size:12px;padding:2px 8px">Barcode fehlt</span> ':''}${esc([o.shop,o.date?new Date(o.date+'T12:00').toLocaleDateString('de-DE'):'',up].filter(Boolean).join(' · '))}</div></div>
+    <span class="qty">${esc(o.qty)}×${per>1?`<small style="font:500 12px Inter;color:var(--mut);display:block">${esc(o.qty*per)} Stk</small>`:''}</span>${o.delivered?'<span class="pill p-ok">Geliefert</span>':`<div class="row" style="gap:6px;justify-content:flex-end">${a&&isNo(a.bc)?`<button class="btn" data-setbc="${esc(aid(a.bc))}">Barcode</button>`:''}<button class="btn" data-deliver="${esc(o.id)}">Geliefert</button></div>`}<button class="x" data-delo="${esc(o.id)}" aria-label="Bestellung löschen">✕</button></div>`}).join('')
     :'<div class="empty">Keine Bestellungen.</div>';
 
   $('#artlist').innerHTML=rows.map(r=>`<option value="${esc(r.a.bc)}">${esc(r.a.name)}</option>`).join('');
@@ -428,6 +448,16 @@ addEventListener('hashchange',show);
 
 /* ---------- Buchen ---------- */
 let tt;function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),2600)}
+function rebc(oldbc,newbc){
+  if(!oldbc||oldbc===newbc)return;
+  Object.values(S.orders).forEach(o=>{if(o.bc===oldbc)store.set('orders',o.id,{...o,bc:newbc})});
+  Object.values(S.moves).forEach(m=>{if(m.bc===oldbc)store.set('moves',m.id,{...m,bc:newbc})});
+}
+function assignBc(a,newbc){
+  const old=a.bc,id=aid(newbc);
+  if(S.articles[id]&&id!==aid(old)){rebc(old,newbc);store.del('articles',aid(old));return S.articles[id]}
+  const n={...a,bc:newbc,id};store.set('articles',id,n);store.del('articles',aid(old));rebc(old,newbc);return n;
+}
 function bookParts(bc,p,l,kind,note=''){
   const per=perOf(findArt(bc)||{});if(per===1){p+=l;l=0}
   const id=uid('m');store.set('moves',id,{id,bc,kind,packs:p,loose:l,qty:p*per+l,ts:Date.now(),note});return id;
@@ -452,7 +482,9 @@ function handleCode(raw){
   if(document.querySelector('dialog[open]'))return;
   const a=findArt(bc);
   if(!a){pending={packs:qty,kind:mode};openArt(null,bc);return}
-  openConfirm(a,qty);
+  const oo=openOrders(a.bc);
+  if(mode==='Eingang'&&oo.length)openConfirm(a,oo.reduce((s,o)=>s+(+o.qty||0),0),oo.map(o=>o.id));
+  else openConfirm(a,qty);
 }
 $('#code').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();handleCode(e.target.value);e.target.value=''}});
 $('#go').addEventListener('click',()=>{handleCode($('#code').value);$('#code').value='';$('#code').focus()});
@@ -524,12 +556,22 @@ function openArt(a,bc){
   editing=a?aid(a.bc):null;
   const d=a?{...a,per:perOf(a),pack:packOf(a)}:{bc,type:'Batterie',cat:'F2',per:1};
   F.forEach(k=>$('#a-'+k).value=d[k]??'');
+  if(isNo(d.bc))$('#a-bc').value='';
+  const cands=!a&&bc?arts().filter(x=>isNo(x.bc)):[];
+  $('#a-match').hidden=!cands.length;
+  $('#a-mlist').innerHTML=cands.map(x=>{const q=openOrders(x.bc).reduce((s,o)=>s+(+o.qty||0),0);return`<button type="button" data-match="${esc(x.id||aid(x.bc))}">${esc(x.name)}<span>${q?esc(q)+' Pack. bestellt':'ohne Barcode'}</span></button>`}).join('');
   $('#a-bookrow').hidden=!pending;if(pending){$('#a-bookpacks').value=pending.packs;$('#a-bookloose').value=0}updUnit();
-  $('#dtitle').textContent=a?'Artikel bearbeiten':(bc?'Neuer Barcode':'Neuer Artikel');
+  $('#dtitle').textContent=a?(isNo(a.bc)?'Barcode zuweisen':'Artikel bearbeiten'):(bc?'Neuer Barcode':'Neuer Artikel');
   $('#a-msg').textContent=!a&&bc?'Dieser Barcode ist noch unbekannt. Nach dem Speichern wird die Buchung automatisch ausgeführt.':'';
   $('#a-del').hidden=!a;$('#a-del').textContent='Löschen';
-  updGoogle();$('#dlg').showModal();setTimeout(()=>$(a||!bc?'#a-bc':'#a-name').focus(),30);
+  updGoogle();$('#dlg').showModal();setTimeout(()=>$(cands.length?'#a-mlist button':(a||!bc?'#a-bc':'#a-name')).focus(),30);
 }
+$('#a-mlist').addEventListener('click',e=>{
+  const id=e.target.closest('[data-match]')?.dataset.match,x=S.articles[id],bc=$('#a-bc').value.trim();if(!x||!bc)return;
+  const p=pending;pending=null;$('#dlg').close();
+  const n=assignBc(x,bc);toast('Barcode zugewiesen: '+n.name);
+  setTimeout(()=>{const oo=openOrders(n.bc);if(oo.length&&(!p||p.kind==='Eingang'))openConfirm(n,oo.reduce((s,o)=>s+(+o.qty||0),0),oo.map(o=>o.id));else if(p)openConfirm(n,p.packs)},50);
+});
 function updUnit(){
   const per=Math.max(1,parseInt($('#a-per').value)||1),pk=$('#a-pack').value;
   $('#a-unit').innerHTML=pk!==''?`Stückpreis: <b>${esc(eur(+pk/per))}</b> pro Stück`:'Stückpreis = Packungspreis ÷ Stück pro Packung';
@@ -547,9 +589,13 @@ $('#aform').addEventListener('submit',e=>{
   const o={};F.forEach(k=>o[k]=$('#a-'+k).value.trim());
   ['nem','pack','min'].forEach(k=>o[k]=o[k]===''?'':+o[k]);
   o.per=Math.max(1,parseInt(o.per)||1);o.price=o.pack===''?'':o.pack/o.per;
+  const old=editing?S.articles[editing]:null;
+  if(!o.bc)o.bc=old&&isNo(old.bc)?old.bc:(old?old.bc:newNo());
   const id=aid(o.bc);
-  if(id!==editing&&S.articles[id]){$('#a-msg').textContent='Diesen Barcode gibt es schon.';return}
-  if(editing&&editing!==id)store.del('articles',editing);
+  if(id!==editing&&S.articles[id]){
+    if(old&&isNo(old.bc)){rebc(old.bc,o.bc);store.del('articles',editing);$('#dlg').close('save');toast('Mit vorhandenem Artikel zusammengeführt');return}
+    $('#a-msg').textContent='Diesen Barcode gibt es schon.';return}
+  if(editing&&editing!==id){store.del('articles',editing);if(old)rebc(old.bc,o.bc)}
   o.id=id;store.set('articles',id,o);
   $('#dlg').close('save');toast('Artikel gespeichert');
   if(pending){const p=pending,bp=parseInt($('#a-bookpacks').value)||0,bl=parseInt($('#a-bookloose').value)||0;pending=null;if(bp+bl>0)setTimeout(()=>book(o.bc,bp,bl,p.kind),0)}
@@ -582,7 +628,7 @@ $('#arts').addEventListener('click',e=>{
 ['#q','#ft','#fs'].forEach(s=>$(s).addEventListener('input',render));
 
 /* ---------- Bestätigung beim erneuten Scannen ---------- */
-let conf=null,cMode='Eingang';
+let conf=null,cMode='Eingang',confOrd=[];
 function setCMode(m){cMode=m;$$('#c-modes button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m))}
 const cnum=id=>Math.max(0,parseInt($(id).value)||0);
 function updConf(){
@@ -593,8 +639,9 @@ function updConf(){
   if(sg<0&&nl<0&&np>0){const n=Math.min(np,Math.ceil(-nl/per));np-=n;nl+=n*per}
   $('#c-hint').textContent=per>1?`Danach: ${np} volle Packung${np===1?'':'en'} + ${nl} lose Stück`+(sg<0&&l>v.l&&v.p>p?' (Packung wird automatisch geöffnet)':''):'';
 }
-function openConfirm(a,packs){
-  conf=a;const per=perOf(a);
+function openConfirm(a,packs,ords=[]){
+  conf=a;confOrd=ords;const per=perOf(a);
+  $('#c-ordrow').hidden=!ords.length;$('#c-ord').checked=true;$('#c-ordtxt').textContent=ords.length?'Offene Bestellung ('+packs+' Pack.) als geliefert markieren':'';
   $('#c-name').textContent=a.name||a.bc;
   $('#c-meta').textContent=[a.brand,a.type,a.content,per>1?per+' Stück pro Packung':''].filter(Boolean).join(' · ');
   $('#c-plbl').textContent=per>1?'Volle Packungen':'Stück';$('#c-lbox').hidden=per===1;
@@ -608,9 +655,11 @@ $('#cform').addEventListener('submit',e=>{
   e.preventDefault();
   const per=perOf(conf),p=cnum('#c-packs'),l=per>1?cnum('#c-loose'):0;
   if(p+l<1){$('#c-hint').textContent='Bitte mindestens 1 Packung oder 1 Stück eintragen.';return}
-  const bc=conf.bc;$('#cdlg').close();book(bc,p,l,cMode);
+  const bc=conf.bc,ords=cMode==='Eingang'&&$('#c-ord').checked?confOrd:[];
+  ords.forEach(id=>{const o=S.orders[id];if(o)store.set('orders',id,{...o,delivered:true})});
+  $('#cdlg').close();book(bc,p,l,cMode,ords.length?'Bestellung':'');
 });
-$('#cdlg').addEventListener('close',()=>{conf=null;if(!location.hash||location.hash==='#scannen')$('#code').focus()});
+$('#cdlg').addEventListener('close',()=>{conf=null;confOrd=[];if(!location.hash||location.hash==='#scannen')$('#code').focus()});
 
 /* ---------- Rechner pro Stück ---------- */
 function updCalc(){
@@ -634,6 +683,27 @@ $('#ords').addEventListener('click',e=>{
   const d=e.target.closest('[data-deliver]')?.dataset.deliver, x=e.target.closest('[data-delo]')?.dataset.delo;
   if(d&&S.orders[d]){const o=S.orders[d];store.set('orders',d,{...o,delivered:true});book(o.bc,+o.qty||1,0,'Eingang','Bestellung'+(o.shop?' '+o.shop:''));toast('Wareneingang gebucht')}
   if(x){store.del('orders',x);toast('Bestellung gelöscht')}
+  const sb=e.target.closest('[data-setbc]')?.dataset.setbc;if(sb&&S.articles[sb])openArt(S.articles[sb]);
+});
+$('#doimpo').addEventListener('click',async()=>{
+  if(!store)return toast('Daten laden noch …');
+  let d;try{d=JSON.parse($('#oimp').value.trim())}catch(e){return toast('Kein gültiger Bestell-Code')}
+  const list=Array.isArray(d)?d:(d.orders||[d]);let na=0,no=0;
+  const byName=n=>arts().find(x=>(x.name||'').trim().toLowerCase()===String(n||'').trim().toLowerCase());
+  for(const ord of list){
+    for(const it of ord.items||[]){
+      if(!it||!it.name)continue;
+      let a=(it.bc&&findArt(String(it.bc)))||byName(it.name);
+      if(!a){
+        const per=Math.max(1,parseInt(it.per)||1),pack=it.pack===''||it.pack==null?'':+it.pack,bc=it.bc?String(it.bc):newNo();
+        a={id:aid(bc),bc,name:String(it.name),brand:it.brand||'',type:TYPES.includes(it.type)?it.type:'Sonstiges',cat:CATS.includes(it.cat)?it.cat:'F2',content:it.content||'',per,pack,price:pack===''?'':pack/per,nem:it.nem===''||it.nem==null?'':+it.nem,min:'',note:it.note||ord.shop||''};
+        await store.set('articles',a.id,a);S.articles[a.id]=a;na++;
+      }
+      const id=uid('o');
+      await store.set('orders',id,{id,bc:a.bc,qty:Math.max(1,parseInt(it.qty)||1),total:it.total===''||it.total==null?'':+it.total,shop:ord.shop||'',date:ord.date||today(),delivered:false});no++;
+    }
+  }
+  $('#oimp').value='';$('#oimpbox').open=false;toast(na+' Artikel neu, '+no+' Bestellposten angelegt');
 });
 
 /* ---------- Export / Import ---------- */
