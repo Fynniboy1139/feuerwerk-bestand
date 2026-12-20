@@ -331,7 +331,7 @@ footer{color:var(--mut);font-size:13px;text-align:center;padding:0 16px 40px}
   </form>
 </dialog>
 <div class="toast" id="toast"></div>
-<footer>Privater Feuerwerk-Tracker · Version 1.4 · NEM = Netto-Explosivstoffmasse laut Verpackung</footer>
+<footer>Privater Feuerwerk-Tracker · Version 1.5 · NEM = Netto-Explosivstoffmasse laut Verpackung</footer>
 
 <script src="zxing.min.js"></script>
 <script>
@@ -557,9 +557,9 @@ function openArt(a,bc){
   const d=a?{...a,per:perOf(a),pack:packOf(a)}:{bc,type:'Batterie',cat:'F2',per:1};
   F.forEach(k=>$('#a-'+k).value=d[k]??'');
   if(isNo(d.bc))$('#a-bc').value='';
-  const cands=!a&&bc?arts().filter(x=>isNo(x.bc)):[];
+  const cands=!a&&bc?arts().filter(x=>isNo(x.bc)||openOrders(x.bc).length).sort((x,y)=>isNo(y.bc)-isNo(x.bc)):[];
   $('#a-match').hidden=!cands.length;
-  $('#a-mlist').innerHTML=cands.map(x=>{const q=openOrders(x.bc).reduce((s,o)=>s+(+o.qty||0),0);return`<button type="button" data-match="${esc(x.id||aid(x.bc))}">${esc(x.name)}<span>${q?esc(q)+' Pack. bestellt':'ohne Barcode'}</span></button>`}).join('');
+  $('#a-mlist').innerHTML=cands.map(x=>{const q=openOrders(x.bc).reduce((s,o)=>s+(+o.qty||0),0);return`<button type="button" data-match="${esc(x.id||aid(x.bc))}">${esc(x.name)}<span>${q?esc(q)+' Pack. bestellt':''}${isNo(x.bc)?'':' · anderer Barcode'}</span></button>`}).join('');
   $('#a-bookrow').hidden=!pending;if(pending){$('#a-bookpacks').value=pending.packs;$('#a-bookloose').value=0}updUnit();
   $('#dtitle').textContent=a?(isNo(a.bc)?'Barcode zuweisen':'Artikel bearbeiten'):(bc?'Neuer Barcode':'Neuer Artikel');
   $('#a-msg').textContent=!a&&bc?'Dieser Barcode ist noch unbekannt. Nach dem Speichern wird die Buchung automatisch ausgeführt.':'';
