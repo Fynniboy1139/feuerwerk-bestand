@@ -67,6 +67,10 @@ nav a[aria-current=page]{background:var(--s2);color:var(--ink);box-shadow:inset 
       <div class="kpi"><b id="k-nem">0 kg</b><span>NEM gesamt</span></div>
       <div class="kpi" id="k-low-box"><b id="k-low">0</b><span>Nachkaufen / leer</span></div>
     </div>
+    <div class="chart">
+      <div class="chead"><b>Warenbewegung</b><span class="lbl">Stück, aufsummiert</span><div class="clegend" id="lg-main"></div></div>
+      <svg id="sv-main" role="img" aria-label="Verlauf von Zugängen und Abgängen in Stück"></svg>
+    </div>
   </div>
 </header>
 <nav><div class="wrap">
@@ -204,6 +208,22 @@ h2{font-size:24px;margin:28px 0 12px}
 @media(max-width:760px){.oform{grid-template-columns:repeat(2,minmax(0,1fr))}.oform .f:nth-child(1){grid-column:span 2}}
 .ord{grid-template-columns:minmax(0,1fr) auto auto auto}
 .ord.done{opacity:.55}
+.chart{margin-top:14px;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px 12px 6px}
+.chead{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin-bottom:6px}
+.chead b{font:800 16px Outfit,sans-serif}
+.clegend{display:flex;flex-wrap:wrap;gap:4px 14px;margin-left:auto;font-size:13px;color:var(--mut)}
+.clegend span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.clegend i{display:inline-block;width:16px;height:3px;border-radius:2px}
+.clegend i.dash{background:repeating-linear-gradient(90deg,var(--blue) 0 4px,transparent 4px 7px)!important}
+.clegend b{color:var(--ink);font:600 13px Inter,sans-serif}
+.chart svg{display:block;width:100%;height:170px}
+.chart text{fill:var(--mut);font:11px Inter,sans-serif}
+.odash{margin-bottom:16px}
+.dk{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-top:12px}
+.dk div{background:var(--s2);border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+.dk b{display:block;font:800 clamp(17px,2.6vw,22px)/1.15 Outfit,sans-serif}
+.dk span{color:var(--mut);font-size:12px}
+@media(max-width:760px){.dk{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .ogroup{margin-bottom:16px;border:1px solid var(--line);border-top:4px solid var(--oc);border-radius:14px;background:color-mix(in srgb,var(--oc) 6%,var(--bg));padding:0 10px 10px}
 .ogroup>summary{list-style:none;cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 4px}
 .ogroup>summary::-webkit-details-marker{display:none}
@@ -214,6 +234,21 @@ h2{font-size:24px;margin:28px 0 12px}
 @media(max-width:560px){.ord{grid-template-columns:minmax(0,1fr) auto}}
 </style>
 <section data-view="bestellungen">
+  <div class="card odash">
+    <h3 style="font-size:20px">Bestellungen gesamt</h3>
+    <div class="dk">
+      <div><b id="d-n">0</b><span>Bestellungen</span></div>
+      <div><b id="d-pos">0</b><span>Posten</span></div>
+      <div><b id="d-sum">0 €</b><span>Bestellwert</span></div>
+      <div><b id="d-open">0 €</b><span>Noch offen</span></div>
+      <div><b id="d-done">0 €</b><span>Geliefert</span></div>
+      <div><b id="d-nem">0 kg</b><span>NEM bestellt</span></div>
+    </div>
+    <div class="chart">
+      <div class="chead"><b>Warenwert-Verlauf</b><span class="lbl">Euro, aufsummiert</span><div class="clegend" id="lg-ord"></div></div>
+      <svg id="sv-ord" role="img" aria-label="Verlauf von Bestellungen, Zugängen und Abgängen in Euro"></svg>
+    </div>
+  </div>
   <div class="card" style="margin-bottom:16px">
     <h3 style="font-size:20px">Rechner pro Stück</h3>
     <div class="rcalc">
@@ -346,7 +381,7 @@ footer{color:var(--mut);font-size:13px;text-align:center;padding:0 16px 40px}
   </form>
 </dialog>
 <div class="toast" id="toast"></div>
-<footer>Privater Feuerwerk-Tracker · Version 1.7 · NEM = Netto-Explosivstoffmasse laut Verpackung</footer>
+<footer>Privater Feuerwerk-Tracker · Version 1.8 · NEM = Netto-Explosivstoffmasse laut Verpackung</footer>
 
 <script src="zxing.min.js"></script>
 <script>
@@ -422,6 +457,61 @@ function status(a,st,op){
 }
 
 /* ---------- Rendern ---------- */
+/* ---------- Diagramme ---------- */
+const dkey=ts=>{const d=new Date(ts);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const dparse=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
+function cumSeries(events,keys){
+  if(!events.length)return null;
+  const ds=events.map(e=>e.day).sort();let start=dparse(ds[0]);start.setDate(start.getDate()-1);
+  const endK=[ds[ds.length-1],today()].sort()[1],days=[];
+  for(let d=new Date(start);dkey(d)<=endK&&days.length<400;d.setDate(d.getDate()+1))days.push(dkey(d));
+  const out={};keys.forEach(k=>{let c=0;const byDay={};events.forEach(e=>{if(e.k===k)byDay[e.day]=(byDay[e.day]||0)+e.v});out[k]=days.map(d=>c+=byDay[d]||0)});
+  return{days,out};
+}
+const CH={};
+function drawChart(id){
+  const svg=$('#sv-'+id),c=CH[id];if(!svg)return;
+  const W=svg.clientWidth||300,H=170,L=46,R=10,T=10,B=22;svg.setAttribute('viewBox','0 0 '+W+' '+H);
+  if(!c||!c.s){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle">Noch keine Daten</text>`;return}
+  const{days,out}=c.s,n=days.length,max=Math.max(1,...c.sets.flatMap(st=>out[st.k]));
+  const raw=max/3,pw=10**Math.floor(Math.log10(raw)),f=raw/pw,step=(f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*pw,top=step*Math.ceil(max/step);
+  const x=i=>L+(n<2?0:i*(W-L-R)/(n-1)),y=v=>T+(H-T-B)*(1-v/top);
+  let g='';for(let v=0;v<=top+1e-9;v+=step){g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-width="1"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${esc(c.fmt(v))}</text>`}
+  const lab=k=>{const d=dparse(k);return d.getDate()+'.'+(d.getMonth()+1)+'.'};
+  [0,Math.floor((n-1)/2),n-1].filter((v,i,a)=>a.indexOf(v)===i).forEach((i,j,a)=>{g+=`<text x="${x(i)}" y="${H-5}" text-anchor="${j===0&&a.length>1?'start':j===a.length-1&&a.length>1?'end':'middle'}">${lab(days[i])}</text>`});
+  c.sets.forEach(st=>{const v=out[st.k];const pts=v.map((p,i)=>x(i)+','+y(p)).join(' ');
+    if(st.area)g+=`<polygon points="${x(0)},${y(0)} ${pts} ${x(n-1)},${y(0)}" fill="${st.col}" opacity=".12"/>`;
+    g+=`<polyline points="${pts}" fill="none" stroke="${st.col}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"${st.dash?' stroke-dasharray="6 5"':''}/><circle cx="${x(n-1)}" cy="${y(v[n-1])}" r="3.5" fill="${st.col}"/>`});
+  svg.innerHTML=g;
+}
+function moveEvents(valueMode){
+  const ev=[];
+  Object.values(S.moves).forEach(m=>{
+    if(m.kind==='Packung geöffnet')return;const q=+m.qty||0;if(!q)return;
+    const a=findArt(m.bc),v=valueMode?Math.abs(q)*(a?unitPrice(a):0):Math.abs(q);
+    ev.push({day:dkey(m.ts),k:q>0?'in':'out',v});
+  });return ev;
+}
+function renderCharts(){
+  const ev=moveEvents(false);
+  CH.main={s:cumSeries(ev,['in','out']),fmt:v=>num(v),sets:[{k:'in',col:'var(--ok)',area:true},{k:'out',col:'var(--acc)'}]};
+  const last=k=>CH.main.s?CH.main.s.out[k].at(-1):0;
+  $('#lg-main').innerHTML=`<span><i style="background:var(--ok)"></i>Zugänge <b>${esc(num(last('in')))}</b></span><span><i style="background:var(--acc)"></i>Abgänge <b>${esc(num(last('out')))}</b></span>`;
+  const ev2=moveEvents(true);
+  Object.values(S.orders).forEach(o=>{if(+o.total)ev2.push({day:o.date||today(),k:'ord',v:+o.total})});
+  CH.ord={s:cumSeries(ev2,['ord','in','out']),fmt:v=>v>=1000?num(v/1000,1)+'k':num(v),sets:[{k:'ord',col:'var(--blue)',dash:true},{k:'in',col:'var(--ok)',area:true},{k:'out',col:'var(--acc)'}]};
+  const l2=k=>CH.ord.s?CH.ord.s.out[k].at(-1):0;
+  $('#lg-ord').innerHTML=`<span><i class="dash"></i>Bestellt <b>${esc(eur(l2('ord')))}</b></span><span><i style="background:var(--ok)"></i>Zugänge <b>${esc(eur(l2('in')))}</b></span><span><i style="background:var(--acc)"></i>Abgänge <b>${esc(eur(l2('out')))}</b></span>`;
+  drawChart('main');drawChart('ord');
+  // Dashboard-Kacheln
+  const os=Object.values(S.orders),sum=os.reduce((s,o)=>s+(+o.total||0),0),open=os.filter(o=>!o.delivered).reduce((s,o)=>s+(+o.total||0),0);
+  const nem=os.reduce((s,o)=>{const a=findArt(o.bc);return s+(a&&a.nem!==''?(+a.nem||0)*(+o.qty||0):0)},0);
+  $('#d-n').textContent=num(new Set(os.map(okey)).size);$('#d-pos').textContent=num(os.length);
+  $('#d-sum').textContent=eur(sum);$('#d-open').textContent=eur(open);$('#d-done').textContent=eur(sum-open);$('#d-nem').textContent=num(nem/1000,2)+' kg';
+}
+const chRO=new ResizeObserver(()=>{drawChart('main');drawChart('ord')});
+['#sv-main','#sv-ord'].forEach(q=>chRO.observe($(q)));
+addEventListener('hashchange',()=>setTimeout(()=>{drawChart('main');drawChart('ord')},30));
 function render(){
   let stk=0,val=0,nem=0,low=0;
   const rows=arts().map(a=>{const st=stock(a.bc),op=openOrd(a.bc),p=unitPrice(a),s=status(a,st,op);
@@ -457,6 +547,7 @@ function render(){
     :'<div class="empty">Keine Bestellungen.</div>';
 
   $('#artlist').innerHTML=rows.map(r=>`<option value="${esc(r.a.bc)}">${esc(r.a.name)}</option>`).join('');
+  renderCharts();
 }
 
 /* ---------- Ansichten ---------- */
