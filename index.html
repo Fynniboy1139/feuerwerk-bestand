@@ -187,6 +187,7 @@ h2{font-size:24px;margin:28px 0 12px}
     <select id="fs" aria-label="Status"><option value="">Alle Status</option><option>Verfügbar</option><option>Nachkaufen</option><option>Leer</option><option>Bestellt</option></select>
     <button class="btn pri" id="newart">+ Artikel</button>
   </div>
+  <p class="hint" id="pendhint" hidden style="margin:0 0 12px"></p>
   <div class="list" id="arts"></div>
   <details class="card" style="margin-top:28px">
     <summary style="cursor:pointer;font-weight:600">Daten sichern &amp; übertragen</summary>
@@ -385,7 +386,7 @@ footer{color:var(--mut);font-size:13px;text-align:center;padding:0 16px 40px}
   </form>
 </dialog>
 <div class="toast" id="toast"></div>
-<footer>Privater Feuerwerk-Tracker · Version 1.9 · NEM = Netto-Explosivstoffmasse laut Verpackung</footer>
+<footer>Privater Feuerwerk-Tracker · Version 1.10 · NEM = Netto-Explosivstoffmasse laut Verpackung</footer>
 
 <script src="zxing.min.js"></script>
 <script>
@@ -432,6 +433,7 @@ function dbStore(db){
 /* ---------- Berechnungen ---------- */
 const arts=()=>Object.values(S.articles);
 const findArt=bc=>S.articles[aid(bc)];
+const stockArts=(moved=new Set(Object.values(S.moves).map(m=>m.bc)))=>arts().filter(a=>moved.has(a.bc)||!openOrd(a.bc));
 const perOf=a=>Math.max(1,parseInt(a&&a.per)||1);
 const g=x=>x.toLocaleString('de-DE',{maximumFractionDigits:2});
 const nemPer=a=>a&&a.nem!==''&&a.nem!=null?(+a.nem||0)/perOf(a):0;
@@ -520,7 +522,8 @@ const chRO=new ResizeObserver(()=>{drawChart('main');drawChart('ord')});
 addEventListener('hashchange',()=>setTimeout(()=>{drawChart('main');drawChart('ord')},30));
 function render(){
   let stk=0,val=0,nem=0,low=0;
-  const rows=arts().map(a=>{const st=stock(a.bc),op=openOrd(a.bc),p=unitPrice(a),s=status(a,st,op);
+  const moved=new Set(Object.values(S.moves).map(m=>m.bc)),pendingOnly=arts().filter(a=>!moved.has(a.bc)&&openOrd(a.bc)>0);
+  const rows=stockArts(moved).map(a=>{const st=stock(a.bc),op=openOrd(a.bc),p=unitPrice(a),s=status(a,st,op);
     stk+=st;val+=st*p;nem+=st*nemPer(a);if(s[0]==='Leer'||s[0]==='Nachkaufen')low++;
     return{a,st,op,p,s}}).sort((x,y)=>(x.a.name||'').localeCompare(y.a.name||'','de'));
   $('#k-art').textContent=num(rows.length);$('#k-stk').textContent=num(stk);
@@ -530,6 +533,7 @@ function render(){
   const q=$('#q').value.trim().toLowerCase(),ft=$('#ft').value,fs=$('#fs').value;
   const vis=rows.filter(r=>(!q||[r.a.name,r.a.brand,r.a.bc].join(' ').toLowerCase().includes(q))&&(!ft||r.a.type===ft)&&(!fs||r.s[0]===fs));
   const sub=(lbl,small,val,k)=>`<div class="srow"><span class="sl">${lbl}${small?`<small>${small}</small>`:''}</span><span class="sv">${esc(val)}</span><div class="mini"><button data-adj="${k}:-1" aria-label="${lbl} weniger">−</button><button data-adj="${k}:1" aria-label="${lbl} mehr">+</button></div></div>`;
+  $('#pendhint').hidden=!pendingOnly.length;$('#pendhint').textContent=pendingOnly.length+' bestellte Artikel erscheinen hier erst nach dem Wareneingang (siehe Bestellungen).';
   const card=r=>{const v=inv(r.a.bc),per=v.per;return`<div class="item art" data-id="${esc(aid(r.a.bc))}" style="border-left:4px solid ${tcol(r.a.type)}">
     <div class="ahead"><div><div class="n">${esc(r.a.name)}</div><div class="m">${esc([r.a.brand,r.a.cat,r.a.content,r.p?eur(r.p)+'/Stk':'',nemPer(r.a)?'NEM '+g(nemPer(r.a))+' g/Stk':''].filter(Boolean).join(' · '))}${r.op?` · ${esc(r.op)} Pack. bestellt`:''}</div></div><div class="row" style="gap:6px;justify-content:flex-end">${isNo(r.a.bc)?'<span class="pill p-nobc">Barcode fehlt</span>':''}<span class="pill ${r.s[1]}">${r.s[0]}</span></div></div>
     <div class="subs">${per>1?sub('Volle Packungen','à '+per+' Stück',v.p,'p')+sub('Lose Einzelstücke','',v.l,'l'):sub('Stück','',v.p+v.l,'p')}</div>
@@ -861,7 +865,7 @@ async function copy(t,ok){try{await navigator.clipboard.writeText(t);toast(ok)}c
 $('#cpcsv').addEventListener('click',()=>{
   const h=['Barcode','Artikel','Marke','Typ','Kategorie','Inhalt','Stück/Packung','Packungspreis','NEM g/Packung','NEM g/Stk','Stückpreis','Volle Packungen','Lose Stück','Bestand Stück','Bestellt Stück','Status'];
   const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
-  const lines=arts().map(a=>{const st=stock(a.bc),op=openOrd(a.bc);const pk=packOf(a);return[a.bc,a.name,a.brand,a.type,a.cat,a.content,perOf(a),pk===''?'':num(pk,2),a.nem,nemPer(a)?g(nemPer(a)):'',num(unitPrice(a),2),inv(a.bc).p,inv(a.bc).l,st,op*perOf(a),status(a,st,op)[0]].map(q).join(';')});
+  const lines=stockArts().map(a=>{const st=stock(a.bc),op=openOrd(a.bc);const pk=packOf(a);return[a.bc,a.name,a.brand,a.type,a.cat,a.content,perOf(a),pk===''?'':num(pk,2),a.nem,nemPer(a)?g(nemPer(a)):'',num(unitPrice(a),2),inv(a.bc).p,inv(a.bc).l,st,op*perOf(a),status(a,st,op)[0]].map(q).join(';')});
   copy([h.map(q).join(';'),...lines].join('\n'),'CSV kopiert – in Excel einfügen');
 });
 $('#cpjson').addEventListener('click',()=>copy(JSON.stringify({v:1,...S}),'Backup kopiert'));
