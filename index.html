@@ -237,6 +237,8 @@ h2{font-size:24px;margin:28px 0 12px}
 .tgroup{margin-bottom:14px;border:1px solid var(--line);border-top:4px solid var(--tc);border-radius:14px;background:color-mix(in srgb,var(--tc) 6%,var(--bg));padding:0 10px 10px}
 .tgroup>summary{list-style:none;cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:12px 4px}
 .tgroup>summary::-webkit-details-marker{display:none}
+.ierr{color:#ff8a72;font-size:14px;margin:8px 0 0}
+.ierr[hidden]{display:none}
 .steps{margin:12px 0;padding-left:20px;display:grid;gap:6px;font-size:15px}
 .ogroup{margin-bottom:16px;border:1px solid var(--line);border-top:4px solid var(--oc);border-radius:14px;background:color-mix(in srgb,var(--oc) 6%,var(--bg));padding:0 10px 10px}
 .ogroup>summary{list-style:none;cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 4px}
@@ -399,7 +401,7 @@ footer{color:var(--mut);font-size:13px;text-align:center;padding:0 16px 40px}
   </form>
 </dialog>
 <div class="toast" id="toast"></div>
-<footer>Privater Feuerwerk-Tracker · Version 1.12 · NEM = Netto-Explosivstoffmasse laut Verpackung</footer>
+<footer>Privater Feuerwerk-Tracker · Version 1.13 · NEM = Netto-Explosivstoffmasse laut Verpackung</footer>
 
 <script src="zxing.min.js"></script>
 <script>
@@ -842,14 +844,16 @@ $('#ords').addEventListener('click',e=>{
 });
 $('#doimpo').addEventListener('click',async()=>{
   if(!store)return toast('Daten laden noch …');
-  let d;try{d=JSON.parse($('#oimp').value.trim())}catch(e){return toast('Kein gültiger Bestell-Code')}
+  let d;try{d=parseCode($('#oimp').value)}catch(e){return showErr('#oimp',e.message)}
+  showErr('#oimp','');
   if(isBackup(d)){await importBackup(d,'merge');$('#oimp').value='';$('#oimpbox').open=false;return}
   const list=Array.isArray(d)?d:(d.orders||[d]);let na=0,no=0;
   const byName=n=>arts().find(x=>(x.name||'').trim().toLowerCase()===String(n||'').trim().toLowerCase());
   let rm=0;
   for(const ord of list){
-    if(ord.replaces){
-      const old=Object.values(S.orders).filter(o=>!o.delivered&&(o.shop===ord.replaces||o.ref===ord.replaces));
+    const rk=ord.replaces||(ord.ref&&Object.values(S.orders).some(o=>o.ref===ord.ref)?ord.ref:'');
+    if(rk){
+      const old=Object.values(S.orders).filter(o=>!o.delivered&&(o.shop===rk||o.ref===rk||(ord.ref&&o.ref===ord.ref)));
       const bcs=new Set(old.map(o=>o.bc));
       for(const o of old){await store.del('orders',o.id);delete S.orders[o.id];rm++}
       for(const bc of bcs){
@@ -859,8 +863,9 @@ $('#doimpo').addEventListener('click',async()=>{
     }
   }
   for(const ord of list){
+    const doneNames=new Set(Object.values(S.orders).filter(o=>o.delivered&&ord.ref&&o.ref===ord.ref).map(o=>(findArt(o.bc)?.name||'').toLowerCase()));
     for(const it of ord.items||[]){
-      if(!it||!it.name)continue;
+      if(!it||!it.name||doneNames.has(String(it.name).toLowerCase()))continue;
       let a=(it.bc&&findArt(String(it.bc)))||byName(it.name);
       if(!a){
         const per=Math.max(1,parseInt(it.per)||1),pack=it.pack===''||it.pack==null?'':+it.pack,bc=it.bc?String(it.bc):newNo();
@@ -905,6 +910,17 @@ $('#cpcsv').addEventListener('click',()=>{
 });
 $('#cpjson').addEventListener('click',()=>{const t=JSON.stringify({v:1,at:Date.now(),...S});$('#syncinfo').textContent='Kopiert: '+Object.keys(S.articles).length+' Artikel, '+Object.keys(S.moves).length+' Buchungen, '+Object.keys(S.orders).length+' Bestellposten. Jetzt auf dem anderen Gerät einfügen.';copy(t,'Alle Daten kopiert')});
 $('#dljson').addEventListener('click',()=>saveFile('feuerwerk-backup-'+today()+'.json',JSON.stringify({v:1,...S})));
+function parseCode(raw){
+  let t=String(raw||'').replace(/[\u200B-\u200D\uFEFF\u2060]/g,'').replace(/\u00A0/g,' ').trim();
+  if(!t)throw new Error('Das Feld ist leer.');
+  const a=t.search(/[\[{]/),b=Math.max(t.lastIndexOf('}'),t.lastIndexOf(']'));
+  if(a<0||b<a)throw new Error('Kein Code gefunden – bitte den Text komplett kopieren.');
+  t=t.slice(a,b+1);
+  const tries=[t,t.replace(/,\s*([}\]])/g,'$1'),t.replace(/[\u201C\u201D\u201E\u201F\u2033\u00AB\u00BB]/g,'"').replace(/[\u2018\u2019\u201A]/g,"'").replace(/,\s*([}\]])/g,'$1'),t.replace(/\r?\n/g,'')];
+  let err;for(const x of tries){try{return JSON.parse(x)}catch(e){err=e}}
+  const m=String(err&&err.message||'').match(/position (\d+)/),pos=m?+m[1]:-1;
+  throw new Error('Code unvollständig oder verändert'+(pos>=0?' (bei Zeichen '+pos+' von '+t.length+': „'+t.slice(Math.max(0,pos-15),pos+15)+'“)':'')+'. Bitte nochmal komplett kopieren.');
+}
 const isBackup=d=>d&&!Array.isArray(d)&&d.articles&&typeof d.articles==='object'&&!d.items;
 async function importBackup(d,mode){
   if(!store)return toast('Daten laden noch …');
@@ -915,9 +931,10 @@ async function importBackup(d,mode){
   for(const c of['articles','moves','orders'])for(const[id,o]of Object.entries(d[c]||{})){await store.set(c,id,{...o,id});set++}
   toast(mode==='replace'?'Stand übernommen ('+set+' Einträge'+(del?', '+del+' entfernt':'')+')':'Zusammengeführt ('+set+' Einträge)');
 }
-function readImp(){const t=$('#imp').value.trim();if(!t){toast('Bitte zuerst Text einfügen');return null}try{return JSON.parse(t)}catch(e){toast('Text nicht erkannt – bitte komplett kopieren');return null}}
+function readImp(){try{return parseCode($('#imp').value)}catch(e){showErr('#imp',e.message);return null}}
+function showErr(box,msg){let p=$(box).parentElement.querySelector('.ierr');if(!p){p=document.createElement('p');p.className='ierr';$(box).insertAdjacentElement('afterend',p)}p.textContent=msg;p.hidden=!msg;if(msg)toast('Import fehlgeschlagen – Hinweis unter dem Feld')}
 $('#doimp').addEventListener('click',async()=>{
-  const d=readImp();if(!d)return;
+  const d=readImp();if(!d)return;showErr('#imp','');
   if(isBackup(d)){await importBackup(d,'merge');$('#imp').value=''}
   else if(d.items||Array.isArray(d)){$('#oimp').value=$('#imp').value;$('#imp').value='';$('#doimpo').click()}
   else toast('Text nicht erkannt');
