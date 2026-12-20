@@ -262,7 +262,8 @@ dialog::backdrop{background:rgb(8 5 15/.7)}
 #c-lbox[hidden]{display:none}
 .match{background:color-mix(in srgb,var(--blue) 12%,transparent);border:1px solid color-mix(in srgb,var(--blue) 40%,transparent);border-radius:12px;padding:12px;display:grid;gap:8px}
 .match[hidden],.ordchk[hidden]{display:none}
-.mlist{display:grid;gap:6px}
+.mlist{display:flex;flex-direction:column;gap:6px;max-height:55vh;overflow-y:auto;padding:2px}
+.mlist button{flex:none;align-items:center}
 .mlist button{display:flex;justify-content:space-between;gap:10px;text-align:left;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--s2);font-weight:600}
 .mlist button span{color:var(--mut);font-weight:500;font-size:13px;white-space:nowrap}
 .mlist button:hover{border-color:var(--blue)}
@@ -330,8 +331,15 @@ footer{color:var(--mut);font-size:13px;text-align:center;padding:0 16px 40px}
     <div class="df"><span></span><div class="row"><button class="btn ghost" type="button" data-close>Abbrechen</button><button class="btn pri" value="ok" id="c-ok">Bestätigen</button></div></div>
   </form>
 </dialog>
+<dialog id="pdlg">
+  <form method="dialog" id="pform">
+    <div class="dh"><h3>Welcher Artikel ist das?</h3><button class="x" type="button" data-close aria-label="Schließen">✕</button></div>
+    <div class="db"><p class="msg" id="p-bc"></p><div class="mlist w" id="p-list"></div></div>
+    <div class="df"><button class="btn ghost" type="button" data-close>Abbrechen</button><button class="btn" type="button" id="p-new">Anderer, neuer Artikel</button></div>
+  </form>
+</dialog>
 <div class="toast" id="toast"></div>
-<footer>Privater Feuerwerk-Tracker · Version 1.5 · NEM = Netto-Explosivstoffmasse laut Verpackung</footer>
+<footer>Privater Feuerwerk-Tracker · Version 1.6 · NEM = Netto-Explosivstoffmasse laut Verpackung</footer>
 
 <script src="zxing.min.js"></script>
 <script>
@@ -481,7 +489,7 @@ function handleCode(raw){
   const qty=Math.max(1,parseInt($('#qty').value)||1);
   if(document.querySelector('dialog[open]'))return;
   const a=findArt(bc);
-  if(!a){pending={packs:qty,kind:mode};openArt(null,bc);return}
+  if(!a){if(pickCands().length)return openPick(bc,qty);pending={packs:qty,kind:mode};openArt(null,bc);return}
   const oo=openOrders(a.bc);
   if(mode==='Eingang'&&oo.length)openConfirm(a,oo.reduce((s,o)=>s+(+o.qty||0),0),oo.map(o=>o.id));
   else openConfirm(a,qty);
@@ -557,7 +565,7 @@ function openArt(a,bc){
   const d=a?{...a,per:perOf(a),pack:packOf(a)}:{bc,type:'Batterie',cat:'F2',per:1};
   F.forEach(k=>$('#a-'+k).value=d[k]??'');
   if(isNo(d.bc))$('#a-bc').value='';
-  const cands=!a&&bc?arts().filter(x=>isNo(x.bc)||openOrders(x.bc).length).sort((x,y)=>isNo(y.bc)-isNo(x.bc)):[];
+  const cands=[];
   $('#a-match').hidden=!cands.length;
   $('#a-mlist').innerHTML=cands.map(x=>{const q=openOrders(x.bc).reduce((s,o)=>s+(+o.qty||0),0);return`<button type="button" data-match="${esc(x.id||aid(x.bc))}">${esc(x.name)}<span>${q?esc(q)+' Pack. bestellt':''}${isNo(x.bc)?'':' · anderer Barcode'}</span></button>`}).join('');
   $('#a-bookrow').hidden=!pending;if(pending){$('#a-bookpacks').value=pending.packs;$('#a-bookloose').value=0}updUnit();
@@ -572,6 +580,22 @@ $('#a-mlist').addEventListener('click',e=>{
   const n=assignBc(x,bc);toast('Barcode zugewiesen: '+n.name);
   setTimeout(()=>{const oo=openOrders(n.bc);if(oo.length&&(!p||p.kind==='Eingang'))openConfirm(n,oo.reduce((s,o)=>s+(+o.qty||0),0),oo.map(o=>o.id));else if(p)openConfirm(n,p.packs)},50);
 });
+const pickCands=()=>arts().filter(x=>isNo(x.bc)||openOrders(x.bc).length).sort((x,y)=>(isNo(y.bc)-isNo(x.bc))||(x.name||'').localeCompare(y.name||'','de'));
+let pickBc='',pickPacks=1;
+function openPick(bc,packs){
+  pickBc=bc;pickPacks=packs;
+  $('#p-bc').textContent='Barcode '+bc+' ist noch unbekannt. Tippe den passenden Artikel aus deinen Bestellungen an:';
+  $('#p-list').innerHTML=pickCands().map(x=>{const q=openOrders(x.bc).reduce((s,o)=>s+(+o.qty||0),0);return`<button type="button" data-pick="${esc(x.id||aid(x.bc))}">${esc(x.name)}<span>${q?esc(q)+'× bestellt':''}${isNo(x.bc)?'':' · anderer Barcode'}</span></button>`}).join('');
+  $('#pdlg').showModal();setTimeout(()=>$('#p-list button')?.focus(),30);
+}
+$('#p-list').addEventListener('click',e=>{
+  const x=S.articles[e.target.closest('[data-pick]')?.dataset.pick];if(!x)return;
+  const oo=openOrders(x.bc),ids=oo.map(o=>o.id),sum=oo.reduce((s,o)=>s+(+o.qty||0),0);
+  $('#pdlg').close();const n=assignBc(x,pickBc);toast('Barcode zugewiesen: '+n.name);
+  setTimeout(()=>openConfirm(n,mode==='Eingang'&&sum?sum:pickPacks,mode==='Eingang'?ids:[]),60);
+});
+$('#p-new').addEventListener('click',()=>{const bc=pickBc;$('#pdlg').close();pending={packs:pickPacks,kind:mode};openArt(null,bc)});
+$('#pdlg').addEventListener('close',()=>{if(!$('#dlg').open&&!$('#cdlg').open&&(!location.hash||location.hash==='#scannen'))$('#code').focus()});
 function updUnit(){
   const per=Math.max(1,parseInt($('#a-per').value)||1),pk=$('#a-pack').value;
   $('#a-unit').innerHTML=pk!==''?`Stückpreis: <b>${esc(eur(+pk/per))}</b> pro Stück`:'Stückpreis = Packungspreis ÷ Stück pro Packung';
@@ -656,7 +680,7 @@ $('#cform').addEventListener('submit',e=>{
   const per=perOf(conf),p=cnum('#c-packs'),l=per>1?cnum('#c-loose'):0;
   if(p+l<1){$('#c-hint').textContent='Bitte mindestens 1 Packung oder 1 Stück eintragen.';return}
   const bc=conf.bc,ords=cMode==='Eingang'&&$('#c-ord').checked?confOrd:[];
-  ords.forEach(id=>{const o=S.orders[id];if(o)store.set('orders',id,{...o,delivered:true})});
+  ords.forEach(id=>{const o=S.orders[id];if(o)store.set('orders',id,{...o,bc,delivered:true})});
   $('#cdlg').close();book(bc,p,l,cMode,ords.length?'Bestellung':'');
 });
 $('#cdlg').addEventListener('close',()=>{conf=null;confOrd=[];if(!location.hash||location.hash==='#scannen')$('#code').focus()});
@@ -690,6 +714,18 @@ $('#doimpo').addEventListener('click',async()=>{
   let d;try{d=JSON.parse($('#oimp').value.trim())}catch(e){return toast('Kein gültiger Bestell-Code')}
   const list=Array.isArray(d)?d:(d.orders||[d]);let na=0,no=0;
   const byName=n=>arts().find(x=>(x.name||'').trim().toLowerCase()===String(n||'').trim().toLowerCase());
+  let rm=0;
+  for(const ord of list){
+    if(ord.replaces){
+      const old=Object.values(S.orders).filter(o=>!o.delivered&&(o.shop===ord.replaces||o.ref===ord.replaces));
+      const bcs=new Set(old.map(o=>o.bc));
+      for(const o of old){await store.del('orders',o.id);delete S.orders[o.id];rm++}
+      for(const bc of bcs){
+        const used=Object.values(S.orders).some(o=>o.bc===bc)||Object.values(S.moves).some(m=>m.bc===bc);
+        if(!used&&S.articles[aid(bc)]){await store.del('articles',aid(bc));delete S.articles[aid(bc)]}
+      }
+    }
+  }
   for(const ord of list){
     for(const it of ord.items||[]){
       if(!it||!it.name)continue;
@@ -700,10 +736,10 @@ $('#doimpo').addEventListener('click',async()=>{
         await store.set('articles',a.id,a);S.articles[a.id]=a;na++;
       }
       const id=uid('o');
-      await store.set('orders',id,{id,bc:a.bc,qty:Math.max(1,parseInt(it.qty)||1),total:it.total===''||it.total==null?'':+it.total,shop:ord.shop||'',date:ord.date||today(),delivered:false});no++;
+      await store.set('orders',id,{id,bc:a.bc,qty:Math.max(1,parseInt(it.qty)||1),total:it.total===''||it.total==null?'':+it.total,shop:ord.shop||'',ref:ord.ref||'',date:ord.date||today(),delivered:false});no++;
     }
   }
-  $('#oimp').value='';$('#oimpbox').open=false;toast(na+' Artikel neu, '+no+' Bestellposten angelegt');
+  $('#oimp').value='';$('#oimpbox').open=false;toast((rm?rm+' alte Posten ersetzt · ':'')+na+' Artikel neu, '+no+' Bestellposten angelegt');
 });
 
 /* ---------- Export / Import ---------- */
