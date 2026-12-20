@@ -952,6 +952,7 @@ if('serviceWorker' in navigator&&location.protocol==='https:'&&!window.claude){
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!rl){rl=true;location.reload()}});
   navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{r.update().catch(()=>{});document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})})}).catch(()=>{});
 }
+if(window.claude||!('serviceWorker' in navigator))$('#updbtn').hidden=true;
 $('#updbtn')?.addEventListener('click',async()=>{toast('Suche nach Update …');try{const r=await navigator.serviceWorker?.getRegistration();await r?.update()}catch(e){}setTimeout(()=>location.reload(),600)});
 show();render();
 (async()=>{
