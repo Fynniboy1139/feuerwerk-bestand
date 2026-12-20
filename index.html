@@ -189,16 +189,24 @@ h2{font-size:24px;margin:28px 0 12px}
   </div>
   <p class="hint" id="pendhint" hidden style="margin:0 0 12px"></p>
   <div class="list" id="arts"></div>
-  <details class="card" style="margin-top:28px">
-    <summary style="cursor:pointer;font-weight:600">Daten sichern &amp; übertragen</summary>
-    <p class="hint" style="margin:12px 0">Kopiere ein Backup, um deine Daten z. B. auf deine selbst gehostete Version zu übertragen, oder füge eins ein.</p>
+  <details class="card sync" id="syncbox" style="margin-top:28px">
+    <summary style="cursor:pointer;font-weight:600">Handy ⇄ PC abgleichen &amp; sichern</summary>
+    <ol class="steps">
+      <li><b>Auf dem Gerät mit den aktuellen Daten:</b> „Alle Daten kopieren“ tippen und den Text an dich selbst schicken (z. B. WhatsApp, Mail, Notiz).</li>
+      <li><b>Auf dem anderen Gerät:</b> Text hier einfügen und „Zusammenführen“ oder „Alles ersetzen“ wählen.</li>
+    </ol>
     <div class="row">
-      <button class="btn" id="cpcsv">Bestand als CSV kopieren</button>
-      <button class="btn" id="cpjson">Backup kopieren</button>
+      <button class="btn pri" id="cpjson">Alle Daten kopieren</button>
       <button class="btn" id="dljson">Backup herunterladen</button>
+      <button class="btn ghost" id="cpcsv">Bestand als CSV kopieren</button>
     </div>
-    <textarea id="imp" rows="3" placeholder="Backup hier einfügen …" style="width:100%;margin-top:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:10px;font-size:14px"></textarea>
-    <button class="btn" id="doimp" style="margin-top:8px">Backup einspielen</button>
+    <p class="hint" id="syncinfo" style="margin:10px 0 0"></p>
+    <textarea id="imp" rows="4" placeholder="Kopierten Daten-Text oder Bestell-Code hier einfügen …" style="width:100%;margin-top:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:10px;font-size:14px"></textarea>
+    <div class="row" style="margin-top:8px">
+      <button class="btn pri" id="doimp">Zusammenführen</button>
+      <button class="btn" id="doreplace">Alles ersetzen</button>
+    </div>
+    <p class="hint" style="margin:8px 0 0"><b>Zusammenführen:</b> Neues kommt dazu, nichts wird gelöscht. <b>Alles ersetzen:</b> Dieses Gerät bekommt exakt den Stand vom anderen Gerät – auch Löschungen.</p>
   </details>
 </section>
 
@@ -229,6 +237,7 @@ h2{font-size:24px;margin:28px 0 12px}
 .tgroup{margin-bottom:14px;border:1px solid var(--line);border-top:4px solid var(--tc);border-radius:14px;background:color-mix(in srgb,var(--tc) 6%,var(--bg));padding:0 10px 10px}
 .tgroup>summary{list-style:none;cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:12px 4px}
 .tgroup>summary::-webkit-details-marker{display:none}
+.steps{margin:12px 0;padding-left:20px;display:grid;gap:6px;font-size:15px}
 .ogroup{margin-bottom:16px;border:1px solid var(--line);border-top:4px solid var(--oc);border-radius:14px;background:color-mix(in srgb,var(--oc) 6%,var(--bg));padding:0 10px 10px}
 .ogroup>summary{list-style:none;cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 4px}
 .ogroup>summary::-webkit-details-marker{display:none}
@@ -277,7 +286,7 @@ h2{font-size:24px;margin:28px 0 12px}
   <datalist id="artlist"></datalist>
   <p class="hint" style="margin-top:10px">„Geliefert“ bucht die Menge automatisch als Eingang. Artikel ohne Barcode: beim Auspacken einfach scannen und den bestellten Artikel antippen. Der Ø-Stückpreis aus Bestellungen ersetzt den manuellen Preis.</p>
   <details class="card" style="margin-top:16px" id="oimpbox">
-    <summary style="cursor:pointer;font-weight:600">Bestellung importieren (Code von Claude)</summary>
+    <summary style="cursor:pointer;font-weight:600">Importieren: Bestell-Code oder Daten vom anderen Gerät</summary>
     <p class="hint" style="margin:12px 0">Schick Claude Screenshots deiner Bestellung. Den Code, den du zurückbekommst, hier einfügen – Artikel und Bestellungen werden komplett angelegt, nur der Barcode fehlt noch.</p>
     <textarea id="oimp" rows="4" placeholder="Bestell-Code hier einfügen …" style="width:100%;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:10px;font-size:14px"></textarea>
     <button class="btn pri" id="doimpo" style="margin-top:8px">Importieren</button>
@@ -390,7 +399,7 @@ footer{color:var(--mut);font-size:13px;text-align:center;padding:0 16px 40px}
   </form>
 </dialog>
 <div class="toast" id="toast"></div>
-<footer>Privater Feuerwerk-Tracker · Version 1.11 · NEM = Netto-Explosivstoffmasse laut Verpackung</footer>
+<footer>Privater Feuerwerk-Tracker · Version 1.12 · NEM = Netto-Explosivstoffmasse laut Verpackung</footer>
 
 <script src="zxing.min.js"></script>
 <script>
@@ -834,6 +843,7 @@ $('#ords').addEventListener('click',e=>{
 $('#doimpo').addEventListener('click',async()=>{
   if(!store)return toast('Daten laden noch …');
   let d;try{d=JSON.parse($('#oimp').value.trim())}catch(e){return toast('Kein gültiger Bestell-Code')}
+  if(isBackup(d)){await importBackup(d,'merge');$('#oimp').value='';$('#oimpbox').open=false;return}
   const list=Array.isArray(d)?d:(d.orders||[d]);let na=0,no=0;
   const byName=n=>arts().find(x=>(x.name||'').trim().toLowerCase()===String(n||'').trim().toLowerCase());
   let rm=0;
@@ -893,13 +903,30 @@ $('#cpcsv').addEventListener('click',()=>{
   const lines=stockArts().map(a=>{const st=stock(a.bc),op=openOrd(a.bc);const pk=packOf(a);return[a.bc,a.name,a.brand,a.type,a.cat,a.content,perOf(a),pk===''?'':num(pk,2),a.nem,nemPer(a)?g(nemPer(a)):'',num(unitPrice(a),2),inv(a.bc).p,inv(a.bc).l,st,op*perOf(a),status(a,st,op)[0]].map(q).join(';')});
   copy([h.map(q).join(';'),...lines].join('\n'),'CSV kopiert – in Excel einfügen');
 });
-$('#cpjson').addEventListener('click',()=>copy(JSON.stringify({v:1,...S}),'Backup kopiert'));
+$('#cpjson').addEventListener('click',()=>{const t=JSON.stringify({v:1,at:Date.now(),...S});$('#syncinfo').textContent='Kopiert: '+Object.keys(S.articles).length+' Artikel, '+Object.keys(S.moves).length+' Buchungen, '+Object.keys(S.orders).length+' Bestellposten. Jetzt auf dem anderen Gerät einfügen.';copy(t,'Alle Daten kopiert')});
 $('#dljson').addEventListener('click',()=>saveFile('feuerwerk-backup-'+today()+'.json',JSON.stringify({v:1,...S})));
+const isBackup=d=>d&&!Array.isArray(d)&&d.articles&&typeof d.articles==='object'&&!d.items;
+async function importBackup(d,mode){
+  if(!store)return toast('Daten laden noch …');
+  let del=0,set=0;
+  if(mode==='replace'){
+    for(const c of['articles','moves','orders'])for(const id of Object.keys(S[c]))if(!(d[c]||{})[id]){await store.del(c,id);del++}
+  }
+  for(const c of['articles','moves','orders'])for(const[id,o]of Object.entries(d[c]||{})){await store.set(c,id,{...o,id});set++}
+  toast(mode==='replace'?'Stand übernommen ('+set+' Einträge'+(del?', '+del+' entfernt':'')+')':'Zusammengeführt ('+set+' Einträge)');
+}
+function readImp(){const t=$('#imp').value.trim();if(!t){toast('Bitte zuerst Text einfügen');return null}try{return JSON.parse(t)}catch(e){toast('Text nicht erkannt – bitte komplett kopieren');return null}}
 $('#doimp').addEventListener('click',async()=>{
-  let d;try{d=JSON.parse($('#imp').value)}catch(e){return toast('Kein gültiges Backup')}
-  if(!d||!d.articles)return toast('Kein gültiges Backup');
-  for(const c of['articles','moves','orders'])for(const[id,o]of Object.entries(d[c]||{}))await store.set(c,id,{...o,id});
-  $('#imp').value='';toast('Backup eingespielt');
+  const d=readImp();if(!d)return;
+  if(isBackup(d)){await importBackup(d,'merge');$('#imp').value=''}
+  else if(d.items||Array.isArray(d)){$('#oimp').value=$('#imp').value;$('#imp').value='';$('#doimpo').click()}
+  else toast('Text nicht erkannt');
+});
+$('#doreplace').addEventListener('click',async e=>{
+  const d=readImp();if(!d)return;
+  if(!isBackup(d))return toast('„Alles ersetzen“ geht nur mit kopierten Daten, nicht mit Bestell-Codes');
+  if(e.target.textContent!=='Wirklich alles ersetzen?'){e.target.textContent='Wirklich alles ersetzen?';setTimeout(()=>e.target.textContent='Alles ersetzen',5000);return}
+  e.target.textContent='Alles ersetzen';await importBackup(d,'replace');$('#imp').value='';
 });
 
 /* ---------- Start ---------- */
