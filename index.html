@@ -282,6 +282,10 @@ h2{font-size:24px;margin:28px 0 12px}
     <textarea id="oimp" rows="4" placeholder="Bestell-Code hier einfügen …" style="width:100%;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:10px;font-size:14px"></textarea>
     <button class="btn pri" id="doimpo" style="margin-top:8px">Importieren</button>
   </details>
+  <div class="row" style="margin-top:16px">
+    <button class="btn" id="oexp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg>Bestellungen exportieren (CSV)</button>
+    <button class="btn ghost" id="oexpcp">Als Text kopieren</button>
+  </div>
   <h2>Offen &amp; geliefert</h2>
   <div class="list" id="ords"></div>
 </section>
@@ -386,7 +390,7 @@ footer{color:var(--mut);font-size:13px;text-align:center;padding:0 16px 40px}
   </form>
 </dialog>
 <div class="toast" id="toast"></div>
-<footer>Privater Feuerwerk-Tracker · Version 1.10 · NEM = Netto-Explosivstoffmasse laut Verpackung</footer>
+<footer>Privater Feuerwerk-Tracker · Version 1.11 · NEM = Netto-Explosivstoffmasse laut Verpackung</footer>
 
 <script src="zxing.min.js"></script>
 <script>
@@ -861,7 +865,28 @@ $('#doimpo').addEventListener('click',async()=>{
 });
 
 /* ---------- Export / Import ---------- */
-async function copy(t,ok){try{await navigator.clipboard.writeText(t);toast(ok)}catch(e){$('#imp').value=t;toast('Kopieren blockiert – Text steht im Feld unten')}}
+let DL=null;try{window.claude?.use?.('downloads')?.then(d=>DL=d).catch(()=>{})}catch(e){}
+async function saveFile(name,text){
+  const data=(name.endsWith('.csv')?'\ufeff':'')+text;
+  if(DL){try{await DL.save({filename:name,data});toast('Datei gespeichert');}catch(e){toast(e&&e.code==='declined'?'Download abgebrochen':'Download hier nicht möglich – nutze „Als Text kopieren“')}return}
+  if(window.claude){toast('Download hier nicht möglich – nutze „Als Text kopieren“');return}
+  const b=new Blob([data],{type:name.endsWith('.json')?'application/json':'text/csv;charset=utf-8'}),a=document.createElement('a');
+  a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);toast('Datei gespeichert');
+}
+const csvq=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+const dec=(n,d=2)=>n===''||n==null||isNaN(+n)?'':(+n).toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d,useGrouping:false});
+function ordersCsv(){
+  const h=['Shop','Bestelldatum','Status','Artikel','Marke','Typ','Kategorie','Inhalt','Barcode','Packungen','Stück pro Packung','Stück gesamt','Packungspreis €','Stückpreis €','Gesamtpreis €','NEM g/Packung','NEM gesamt g','Notiz'];
+  const os=Object.values(S.orders).sort((a,b)=>String(a.date).localeCompare(String(b.date))||okey(a).localeCompare(okey(b))||(findArt(a.bc)?.name||'').localeCompare(findArt(b.bc)?.name||'','de'));
+  const lines=os.map(o=>{const a=findArt(o.bc)||{},per=perOf(a),q=+o.qty||0,tot=o.total===''||o.total==null?'':+o.total,nem=a.nem===''||a.nem==null?'':+a.nem;
+    return[o.shop,o.date?new Date(o.date+'T12:00').toLocaleDateString('de-DE'):'',o.delivered?'geliefert':'offen',a.name||o.bc,a.brand,a.type,a.cat,a.content,isNo(o.bc)?'fehlt':o.bc,q,per,q*per,tot===''?'':dec(tot/q),tot===''?'':dec(tot/(q*per),4),dec(tot),dec(nem,1),nem===''?'':dec(nem*q,1),a.note].map(csvq).join(';')});
+  const sum=os.reduce((s,o)=>s+(+o.total||0),0);
+  lines.push(['Summe','','','','','','','','','','','','','',dec(sum),'','',''].map(csvq).join(';'));
+  return[h.map(csvq).join(';'),...lines].join('\r\n');
+}
+$('#oexp').addEventListener('click',()=>{if(!Object.keys(S.orders).length)return toast('Keine Bestellungen vorhanden');saveFile('Bestellungen-'+today()+'.csv',ordersCsv())});
+$('#oexpcp').addEventListener('click',()=>{if(!Object.keys(S.orders).length)return toast('Keine Bestellungen vorhanden');copy(ordersCsv(),'Bestellungen kopiert – in Excel einfügen','#oimp')});
+async function copy(t,ok,box='#imp'){try{await navigator.clipboard.writeText(t);toast(ok)}catch(e){const b=$(box);b.value=t;b.closest('details')&&(b.closest('details').open=true);b.focus();b.select();toast('Kopieren blockiert – Text ist markiert, bitte selbst kopieren')}}
 $('#cpcsv').addEventListener('click',()=>{
   const h=['Barcode','Artikel','Marke','Typ','Kategorie','Inhalt','Stück/Packung','Packungspreis','NEM g/Packung','NEM g/Stk','Stückpreis','Volle Packungen','Lose Stück','Bestand Stück','Bestellt Stück','Status'];
   const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
@@ -869,7 +894,7 @@ $('#cpcsv').addEventListener('click',()=>{
   copy([h.map(q).join(';'),...lines].join('\n'),'CSV kopiert – in Excel einfügen');
 });
 $('#cpjson').addEventListener('click',()=>copy(JSON.stringify({v:1,...S}),'Backup kopiert'));
-$('#dljson').addEventListener('click',()=>{const b=new Blob([JSON.stringify({v:1,...S})],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='feuerwerk-backup-'+today()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)});
+$('#dljson').addEventListener('click',()=>saveFile('feuerwerk-backup-'+today()+'.json',JSON.stringify({v:1,...S})));
 $('#doimp').addEventListener('click',async()=>{
   let d;try{d=JSON.parse($('#imp').value)}catch(e){return toast('Kein gültiges Backup')}
   if(!d||!d.articles)return toast('Kein gültiges Backup');
