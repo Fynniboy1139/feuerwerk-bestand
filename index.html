@@ -201,7 +201,7 @@ h2{font-size:24px;margin:28px 0 12px}
       <button class="btn ghost" id="cpcsv">Bestand als CSV kopieren</button>
     </div>
     <p class="hint" id="syncinfo" style="margin:10px 0 0"></p>
-    <textarea id="imp" rows="4" placeholder="Kopierten Daten-Text oder Bestell-Code hier einfügen …" style="width:100%;margin-top:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:10px;font-size:14px"></textarea>
+    <textarea id="imp" rows="4" placeholder="Code hier einfügen (beginnt mit FWZ1 …)" style="width:100%;margin-top:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:10px;font-size:14px"></textarea>
     <div class="row" style="margin-top:8px">
       <button class="btn pri" id="doimp">Zusammenführen</button>
       <button class="btn" id="doreplace">Alles ersetzen</button>
@@ -290,7 +290,7 @@ h2{font-size:24px;margin:28px 0 12px}
   <details class="card" style="margin-top:16px" id="oimpbox">
     <summary style="cursor:pointer;font-weight:600">Importieren: Bestell-Code oder Daten vom anderen Gerät</summary>
     <p class="hint" style="margin:12px 0">Schick Claude Screenshots deiner Bestellung. Den Code, den du zurückbekommst, hier einfügen – Artikel und Bestellungen werden komplett angelegt, nur der Barcode fehlt noch.</p>
-    <textarea id="oimp" rows="4" placeholder="Bestell-Code hier einfügen …" style="width:100%;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:10px;font-size:14px"></textarea>
+    <textarea id="oimp" rows="4" placeholder="Code hier einfügen (beginnt mit FWZ1 …)" style="width:100%;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:10px;font-size:14px"></textarea>
     <button class="btn pri" id="doimpo" style="margin-top:8px">Importieren</button>
   </details>
   <div class="row" style="margin-top:16px">
@@ -401,7 +401,7 @@ footer{color:var(--mut);font-size:13px;text-align:center;padding:0 16px 40px}
   </form>
 </dialog>
 <div class="toast" id="toast"></div>
-<footer><button class="btn ghost" id="updbtn" style="margin:0 auto 10px;display:flex">App aktualisieren</button>Privater Feuerwerk-Tracker · Version 1.14 · NEM = Netto-Explosivstoffmasse laut Verpackung</footer>
+<footer><button class="btn ghost" id="updbtn" style="margin:0 auto 10px;display:flex">App aktualisieren</button>Privater Feuerwerk-Tracker · Version 1.15 · NEM = Netto-Explosivstoffmasse laut Verpackung</footer>
 
 <script src="zxing.min.js"></script>
 <script>
@@ -844,7 +844,7 @@ $('#ords').addEventListener('click',e=>{
 });
 $('#doimpo').addEventListener('click',async()=>{
   if(!store)return toast('Daten laden noch …');
-  let d;try{d=parseCode($('#oimp').value)}catch(e){return showErr('#oimp',e.message)}
+  let d;try{d=await parseAny($('#oimp').value)}catch(e){return showErr('#oimp',e.message)}
   showErr('#oimp','');
   if(isBackup(d)){await importBackup(d,'merge');$('#oimp').value='';$('#oimpbox').open=false;return}
   const list=Array.isArray(d)?d:(d.orders||[d]);let na=0,no=0;
@@ -908,8 +908,25 @@ $('#cpcsv').addEventListener('click',()=>{
   const lines=stockArts().map(a=>{const st=stock(a.bc),op=openOrd(a.bc);const pk=packOf(a);return[a.bc,a.name,a.brand,a.type,a.cat,a.content,perOf(a),pk===''?'':num(pk,2),a.nem,nemPer(a)?g(nemPer(a)):'',num(unitPrice(a),2),inv(a.bc).p,inv(a.bc).l,st,op*perOf(a),status(a,st,op)[0]].map(q).join(';')});
   copy([h.map(q).join(';'),...lines].join('\n'),'CSV kopiert – in Excel einfügen');
 });
-$('#cpjson').addEventListener('click',()=>{const t=JSON.stringify({v:1,at:Date.now(),...S});$('#syncinfo').textContent='Kopiert: '+Object.keys(S.articles).length+' Artikel, '+Object.keys(S.moves).length+' Buchungen, '+Object.keys(S.orders).length+' Bestellposten. Jetzt auf dem anderen Gerät einfügen.';copy(t,'Alle Daten kopiert')});
+$('#cpjson').addEventListener('click',()=>{
+  const p=packCode({v:1,at:Date.now(),...S});
+  $('#syncinfo').textContent='Kopiert: '+Object.keys(S.articles).length+' Artikel, '+Object.keys(S.moves).length+' Buchungen, '+Object.keys(S.orders).length+' Bestellposten. Jetzt auf dem anderen Gerät einfügen.';
+  if(window.ClipboardItem&&navigator.clipboard?.write){navigator.clipboard.write([new ClipboardItem({'text/plain':p.then(t=>new Blob([t],{type:'text/plain'}))})]).then(()=>toast('Alle Daten kopiert')).catch(async()=>copy(await p,'Alle Daten kopiert'))}
+  else p.then(t=>copy(t,'Alle Daten kopiert'));
+});
 $('#dljson').addEventListener('click',()=>saveFile('feuerwerk-backup-'+today()+'.json',JSON.stringify({v:1,...S})));
+const b64u={enc:u8=>{let s='';for(let i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')},
+  dec:t=>{t=t.replace(/-/g,'+').replace(/_/g,'/').replace(/=+$/,'');while(t.length%4)t+='=';const s=atob(t),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u}};
+async function inflate(u8){if(!('DecompressionStream' in window))throw new Error('ALT');return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer())}
+async function packCode(obj){const j=JSON.stringify(obj);try{if('CompressionStream' in window){const z=new Uint8Array(await new Response(new Blob([new TextEncoder().encode(j)]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());return 'FWZ1'+b64u.enc(z)}}catch(e){}return 'FWB1'+b64u.enc(new TextEncoder().encode(j))}
+async function parseAny(raw){
+  const t=String(raw||'').replace(/[\s\u200B-\u200D\uFEFF\u2060]/g,'');
+  const m=t.match(/FW([ZB])1([A-Za-z0-9_\-+\/=]+)/);
+  if(!m)return parseCode(raw);
+  let u;try{u=b64u.dec(m[2])}catch(e){throw new Error('Code beschädigt – bitte nochmal komplett kopieren.')}
+  let txt;try{txt=new TextDecoder().decode(m[1]==='Z'?await inflate(u):u)}catch(e){throw new Error(e.message==='ALT'?'Dein Browser ist zu alt für diesen Code – bitte Browser aktualisieren.':'Code unvollständig ('+m[2].length+' Zeichen angekommen) – bitte mit dem Kopieren-Knopf nochmal komplett kopieren.')}
+  try{return JSON.parse(txt)}catch(e){throw new Error('Code unvollständig – bitte nochmal komplett kopieren.')}
+}
 function parseCode(raw){
   let t=String(raw||'').replace(/[\u200B-\u200D\uFEFF\u2060]/g,'').replace(/\u00A0/g,' ').trim();
   if(!t)throw new Error('Das Feld ist leer.');
@@ -931,16 +948,16 @@ async function importBackup(d,mode){
   for(const c of['articles','moves','orders'])for(const[id,o]of Object.entries(d[c]||{})){await store.set(c,id,{...o,id});set++}
   toast(mode==='replace'?'Stand übernommen ('+set+' Einträge'+(del?', '+del+' entfernt':'')+')':'Zusammengeführt ('+set+' Einträge)');
 }
-function readImp(){try{return parseCode($('#imp').value)}catch(e){showErr('#imp',e.message);return null}}
+async function readImp(){try{return await parseAny($('#imp').value)}catch(e){showErr('#imp',e.message);return null}}
 function showErr(box,msg){let p=$(box).parentElement.querySelector('.ierr');if(!p){p=document.createElement('p');p.className='ierr';$(box).insertAdjacentElement('afterend',p)}p.textContent=msg;p.hidden=!msg;if(msg)toast('Import fehlgeschlagen – Hinweis unter dem Feld')}
 $('#doimp').addEventListener('click',async()=>{
-  const d=readImp();if(!d)return;showErr('#imp','');
+  const d=await readImp();if(!d)return;showErr('#imp','');
   if(isBackup(d)){await importBackup(d,'merge');$('#imp').value=''}
   else if(d.items||Array.isArray(d)){$('#oimp').value=$('#imp').value;$('#imp').value='';$('#doimpo').click()}
   else toast('Text nicht erkannt');
 });
 $('#doreplace').addEventListener('click',async e=>{
-  const d=readImp();if(!d)return;
+  const d=await readImp();if(!d)return;
   if(!isBackup(d))return toast('„Alles ersetzen“ geht nur mit kopierten Daten, nicht mit Bestell-Codes');
   if(e.target.textContent!=='Wirklich alles ersetzen?'){e.target.textContent='Wirklich alles ersetzen?';setTimeout(()=>e.target.textContent='Alles ersetzen',5000);return}
   e.target.textContent='Alles ersetzen';await importBackup(d,'replace');$('#imp').value='';
