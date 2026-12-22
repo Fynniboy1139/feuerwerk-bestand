@@ -218,6 +218,9 @@ h2{font-size:24px;margin:28px 0 12px}
 @media(max-width:760px){.oform{grid-template-columns:repeat(2,minmax(0,1fr))}.oform .f:nth-child(1){grid-column:span 2}}
 .ord{grid-template-columns:minmax(0,1fr) auto auto auto}
 .ord.done{opacity:.55}
+.oname{cursor:pointer;border-radius:8px}
+.oname:hover .n{text-decoration:underline}
+.pen{color:var(--mut);font-size:14px}
 .chart{margin-top:14px;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px 12px 6px}
 .chead{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin-bottom:6px}
 .chead b{font:800 16px Outfit,sans-serif}
@@ -412,8 +415,26 @@ footer{color:var(--mut);font-size:13px;text-align:center;padding:0 16px 40px}
     <div class="df"><span></span><button class="btn ghost" type="button" data-close>Abbrechen</button></div>
   </form>
 </dialog>
+<dialog id="odlg">
+  <form method="dialog" id="oeform">
+    <div class="dh"><h3>Bestellposition bearbeiten</h3><button class="x" type="button" data-close aria-label="Schließen">✕</button></div>
+    <div class="db">
+      <div class="w"><div class="cname" id="oe-name" style="font-size:22px"></div><div class="m" id="oe-meta" style="color:var(--mut);font-size:14px;margin-top:4px"></div></div>
+      <label class="f"><span>Packungen</span><input id="oe-qty" type="number" min="1" step="1" inputmode="numeric" required></label>
+      <label class="f"><span>Gesamtpreis € (alle)</span><input id="oe-tot" type="number" min="0" step="0.01" inputmode="decimal"></label>
+      <label class="f"><span>Shop</span><input id="oe-shop"></label>
+      <label class="f"><span>Bestelldatum</span><input id="oe-date" type="date"></label>
+      <div class="calc w" id="oe-unit"></div>
+      <p class="msg" id="oe-hint"></p>
+    </div>
+    <div class="df">
+      <div class="row"><button class="btn ghost" type="button" id="oe-art">Artikel bearbeiten</button><button class="btn ghost" type="button" id="oe-del">Löschen</button></div>
+      <div class="row"><button class="btn pri" value="save" id="oe-save">Speichern</button></div>
+    </div>
+  </form>
+</dialog>
 <div class="toast" id="toast"></div>
-<footer><button class="btn ghost" id="updbtn" style="margin:0 auto 10px;display:flex">App aktualisieren</button>Privater Feuerwerk-Tracker · Version 1.16 · NEM = Netto-Explosivstoffmasse laut Verpackung</footer>
+<footer><button class="btn ghost" id="updbtn" style="margin:0 auto 10px;display:flex">App aktualisieren</button>Privater Feuerwerk-Tracker · Version 1.17 · NEM = Netto-Explosivstoffmasse laut Verpackung</footer>
 
 <script src="zxing.min.js"></script>
 <script>
@@ -579,7 +600,7 @@ function render(){
   const groups={};Object.values(S.orders).forEach(o=>{const k=okey(o);(groups[k]=groups[k]||[]).push(o)});
   const gl=Object.entries(groups).map(([k,l])=>({k,l,open:l.filter(o=>!o.delivered).length,date:l[0].date||'',shop:l[0].shop||'Bestellung'})).sort((a,b)=>(!b.open-!a.open)||String(b.date).localeCompare(String(a.date)));
   const oitem=(o,c)=>{const a=findArt(o.bc);const per=perOf(a||{}),up=o.total&&o.qty?eur(o.total/(o.qty*per))+' / Stk':'';
-    return`<div class="item ord${o.delivered?' done':''}" style="border-left:4px solid ${c}"><div><div class="n">${esc(a?a.name:o.bc)}</div><div class="m">${a&&isNo(a.bc)?'<span class="pill p-nobc" style="font-size:12px;padding:2px 8px">Barcode fehlt</span> ':''}${esc(up)}</div></div>
+    return`<div class="item ord${o.delivered?' done':''}" style="border-left:4px solid ${c}"><div class="oname" data-edito="${esc(o.id)}" role="button" tabindex="0" title="Position bearbeiten"><div class="n">${esc(a?a.name:o.bc)} <span class="pen">✎</span></div><div class="m">${a&&isNo(a.bc)?'<span class="pill p-nobc" style="font-size:12px;padding:2px 8px">Barcode fehlt</span> ':''}${esc(up)}</div></div>
     <span class="qty">${esc(o.qty)}×${per>1?`<small style="font:500 12px Inter;color:var(--mut);display:block">${esc(o.qty*per)} Stk</small>`:''}</span>${o.delivered?'<span class="pill p-ok">Geliefert</span>':`<div class="row" style="gap:6px;justify-content:flex-end">${a&&isNo(a.bc)?`<button class="btn" data-setbc="${esc(aid(a.bc))}">Barcode</button>`:''}<button class="btn" data-deliver="${esc(o.id)}">Geliefert</button></div>`}<button class="x" data-delo="${esc(o.id)}" aria-label="Bestellung löschen">✕</button></div>`};
   $('#ords').innerHTML=gl.length?gl.map(g=>{const c=ocol(g.k),sum=g.l.reduce((s,o)=>s+(+o.total||0),0),done=g.l.length-g.open;
     const l=g.l.slice().sort((a,b)=>(a.delivered-b.delivered)||((findArt(a.bc)?.name||'').localeCompare(findArt(b.bc)?.name||'','de')));
@@ -840,6 +861,33 @@ function updCalc(){
 }
 ['#r-pack','#r-per','#r-nem'].forEach(x=>$(x).addEventListener('input',updCalc));
 
+/* ---------- Bestellposition bearbeiten ---------- */
+let eOrd=null;
+function updOE(){
+  if(!eOrd)return;const a=findArt(eOrd.bc)||{},per=perOf(a),q=Math.max(1,parseInt($('#oe-qty').value)||1),t=$('#oe-tot').value;
+  $('#oe-unit').innerHTML=t!==''?`Pro Packung <b>${esc(eur(+t/q))}</b> · pro Stück <b>${esc(eur(+t/(q*per)))}</b>`+(per>1?` <span style="font-size:13px">(${q*per} Stück)</span>`:''):'Gesamtpreis eintragen, dann rechnet die App Packungs- und Stückpreis aus.';
+}
+function openOrderEdit(o){
+  eOrd=o;const a=findArt(o.bc)||{};
+  $('#oe-name').textContent=a.name||o.bc;
+  $('#oe-meta').textContent=[a.brand,a.type,a.content,perOf(a)>1?perOf(a)+' Stück pro Packung':''].filter(Boolean).join(' · ');
+  $('#oe-qty').value=o.qty;$('#oe-tot').value=o.total===''||o.total==null?'':o.total;$('#oe-shop').value=o.shop||'';$('#oe-date').value=o.date||'';
+  $('#oe-hint').textContent=o.delivered?'Diese Position ist schon geliefert. Änderungen an der Menge ändern den Bestand nicht – dafür im Bestand die + / − Knöpfe nutzen.':'';
+  $('#oe-del').textContent='Löschen';updOE();$('#odlg').showModal();setTimeout(()=>$('#oe-qty').focus(),30);
+}
+['#oe-qty','#oe-tot'].forEach(x=>$(x).addEventListener('input',updOE));
+$('#oeform').addEventListener('submit',e=>{
+  e.preventDefault();if(!eOrd)return;
+  const t=$('#oe-tot').value,o={...eOrd,qty:Math.max(1,parseInt($('#oe-qty').value)||1),total:t===''?'':Math.round(+t*100)/100,shop:$('#oe-shop').value.trim(),date:$('#oe-date').value||eOrd.date||today()};
+  store.set('orders',o.id,o);$('#odlg').close();toast('Position gespeichert');
+});
+$('#oe-del').addEventListener('click',e=>{
+  if(!eOrd)return;if(e.target.textContent==='Löschen'){e.target.textContent='Wirklich löschen?';return}
+  store.del('orders',eOrd.id);$('#odlg').close();toast('Position gelöscht');
+});
+$('#oe-art').addEventListener('click',()=>{const a=findArt(eOrd?.bc);$('#odlg').close();if(a)setTimeout(()=>openArt(a),30)});
+$('#odlg').addEventListener('close',()=>{eOrd=null});
+
 /* ---------- Bestellungen ---------- */
 $('#o-date').value=today();
 $('#oform').addEventListener('submit',e=>{
@@ -855,6 +903,9 @@ $('#ords').addEventListener('click',e=>{
   if(d&&S.orders[d]){const o=S.orders[d];store.set('orders',d,{...o,delivered:true});book(o.bc,+o.qty||1,0,'Eingang','Bestellung'+(o.shop?' '+o.shop:''));toast('Wareneingang gebucht')}
   if(x){store.del('orders',x);toast('Bestellung gelöscht')}
   const sb=e.target.closest('[data-setbc]')?.dataset.setbc;if(sb&&S.articles[sb])openArt(S.articles[sb]);
+  const eo=e.target.closest('[data-edito]')?.dataset.edito;if(eo&&S.orders[eo])openOrderEdit(S.orders[eo]);
+});
+$('#ords').addEventListener('keydown',e=>{if(e.key==='Enter'){const eo=e.target.closest('[data-edito]')?.dataset.edito;if(eo&&S.orders[eo])openOrderEdit(S.orders[eo])}
 });
 $('#doimpo').addEventListener('click',async()=>{
   if(!store)return toast('Daten laden noch …');

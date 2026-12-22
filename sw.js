@@ -1,4 +1,4 @@
-const CACHE = 'feuerwerk-v17';
+const CACHE = 'feuerwerk-v18';
 const SHELL = ['./', 'index.html', 'zxing.min.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 self.addEventListener('install', e => {
   // immer frisch vom Server holen, nie aus dem Browser-Cache
