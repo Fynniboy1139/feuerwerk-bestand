@@ -218,6 +218,8 @@ h2{font-size:24px;margin:28px 0 12px}
 @media(max-width:760px){.oform{grid-template-columns:repeat(2,minmax(0,1fr))}.oform .f:nth-child(1){grid-column:span 2}}
 .ord{grid-template-columns:minmax(0,1fr) auto auto auto}
 .ord.done{opacity:.55}
+.dupwarn{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:16px;padding:12px 14px;border-radius:12px;background:color-mix(in srgb,var(--warn) 14%,transparent);border:1px solid color-mix(in srgb,var(--warn) 45%,transparent)}
+.dupwarn[hidden]{display:none}
 .oname{cursor:pointer;border-radius:8px}
 .oname:hover .n{text-decoration:underline}
 .pen{color:var(--mut);font-size:14px}
@@ -300,6 +302,7 @@ h2{font-size:24px;margin:28px 0 12px}
     <button class="btn" id="oexp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg>Bestellungen exportieren (CSV)</button>
     <button class="btn ghost" id="oexpcp">Als Text kopieren</button>
   </div>
+  <div class="dupwarn" id="dupbox" hidden><span id="duptxt"></span><button class="btn pri" id="dupfix">Jetzt bereinigen</button></div>
   <h2>Offen &amp; geliefert</h2>
   <div class="list" id="ords"></div>
 </section>
@@ -434,7 +437,7 @@ footer{color:var(--mut);font-size:13px;text-align:center;padding:0 16px 40px}
   </form>
 </dialog>
 <div class="toast" id="toast"></div>
-<footer><button class="btn ghost" id="updbtn" style="margin:0 auto 10px;display:flex">App aktualisieren</button>Privater Feuerwerk-Tracker · Version 1.17 · NEM = Netto-Explosivstoffmasse laut Verpackung</footer>
+<footer><button class="btn ghost" id="updbtn" style="margin:0 auto 10px;display:flex">App aktualisieren</button>Privater Feuerwerk-Tracker · Version 1.18 · NEM = Netto-Explosivstoffmasse laut Verpackung</footer>
 
 <script src="zxing.min.js"></script>
 <script>
@@ -607,6 +610,7 @@ function render(){
     return`<details class="ogroup" open style="--oc:${c}"><summary><span class="odot"></span><span class="otitle">${esc(g.shop)}</span><span class="ometa">${esc([g.date?new Date(g.date+'T12:00').toLocaleDateString('de-DE'):'',g.l.length+' Posten',sum?eur(sum):''].filter(Boolean).join(' · '))}</span><span class="pill ${g.open?'p-blue':'p-ok'}">${g.open?done+'/'+g.l.length+' geliefert':'komplett geliefert'}</span></summary><div class="list">${l.map(o=>oitem(o,c)).join('')}</div></details>`}).join('')
     :'<div class="empty">Keine Bestellungen.</div>';
 
+  {const dn=dupOrders().length;$('#dupbox').hidden=!dn;$('#duptxt').textContent=dn+' Bestellposition'+(dn>1?'en sind':' ist')+' doppelt vorhanden.'}
   $('#artlist').innerHTML=rows.map(r=>`<option value="${esc(r.a.bc)}">${esc(r.a.name)}</option>`).join('');
   renderCharts();
 }
@@ -861,6 +865,33 @@ function updCalc(){
 }
 ['#r-pack','#r-per','#r-nem'].forEach(x=>$(x).addEventListener('input',updCalc));
 
+/* ---------- Doppelte Bestellpositionen ---------- */
+function dupOrders(){
+  const mv=new Set(Object.values(S.moves).map(m=>m.bc));
+  const key=o=>{const a=findArt(o.bc);return[okey(o),String(a?a.name:o.bc).trim().toLowerCase(),+o.qty||0,o.total===''||o.total==null?'':(+o.total).toFixed(2)].join('|')};
+  const g={};Object.values(S.orders).forEach(o=>{const k=key(o);(g[k]=g[k]||[]).push(o)});
+  const extra=[];
+  Object.values(g).forEach(l=>{if(l.length<2)return;
+    l.sort((a,b)=>(b.delivered-a.delivered)||(isNo(a.bc)-isNo(b.bc))||(mv.has(b.bc)-mv.has(a.bc))||String(a.id).localeCompare(String(b.id)));
+    l.slice(1).forEach(o=>extra.push({o,keep:l[0]}));
+  });
+  return extra;
+}
+async function cleanDups(silent){
+  const ex=dupOrders();if(!ex.length){if(!silent)toast('Keine doppelten Positionen');return 0}
+  for(const{o,keep}of ex){
+    if(o.bc!==keep.bc&&isNo(o.bc)){Object.values(S.moves).forEach(m=>{if(m.bc===o.bc)store.set('moves',m.id,{...m,bc:keep.bc})})}
+    await store.del('orders',o.id);delete S.orders[o.id];
+  }
+  for(const{o,keep}of ex){
+    if(o.bc===keep.bc||!isNo(o.bc))continue;
+    const used=Object.values(S.orders).some(x=>x.bc===o.bc)||Object.values(S.moves).some(m=>m.bc===o.bc);
+    if(!used&&S.articles[aid(o.bc)]){await store.del('articles',aid(o.bc));delete S.articles[aid(o.bc)]}
+  }
+  toast(ex.length+' doppelte Position'+(ex.length>1?'en':'')+' entfernt');render();return ex.length;
+}
+$('#dupfix').addEventListener('click',()=>cleanDups(false));
+
 /* ---------- Bestellposition bearbeiten ---------- */
 let eOrd=null;
 function updOE(){
@@ -1011,7 +1042,8 @@ async function importBackup(d,mode){
     for(const c of['articles','moves','orders'])for(const id of Object.keys(S[c]))if(!(d[c]||{})[id]){await store.del(c,id);del++}
   }
   for(const c of['articles','moves','orders'])for(const[id,o]of Object.entries(d[c]||{})){await store.set(c,id,{...o,id});set++}
-  toast(mode==='replace'?'Stand übernommen ('+set+' Einträge'+(del?', '+del+' entfernt':'')+')':'Zusammengeführt ('+set+' Einträge)');
+  const dd=mode==='merge'?await cleanDups(true):0;
+  toast(mode==='replace'?'Stand übernommen ('+set+' Einträge'+(del?', '+del+' entfernt':'')+')':'Zusammengeführt ('+set+' Einträge'+(dd?', '+dd+' doppelte entfernt':'')+')');
 }
 async function readImp(){try{return await parseAny($('#imp').value)}catch(e){showErr('#imp',e.message);return null}}
 function showErr(box,msg){let p=$(box).parentElement.querySelector('.ierr');if(!p){p=document.createElement('p');p.className='ierr';$(box).insertAdjacentElement('afterend',p)}p.textContent=msg;p.hidden=!msg;if(msg)toast('Import fehlgeschlagen – Hinweis unter dem Feld')}
